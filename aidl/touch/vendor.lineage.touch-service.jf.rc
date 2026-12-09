@@ -1,0 +1,9 @@
+on init
+    chown system system /sys/class/sec/sec_touchkey/keypad_enable
+    chmod 0660 /sys/class/sec/sec_touchkey/keypad_enable
+
+service vendor.touch-hal-jf /vendor/bin/hw/vendor.lineage.touch-service.jf
+    interface aidl vendor.lineage.touch.IKeyDisabler/default
+    class hal
+    user system
+    group system

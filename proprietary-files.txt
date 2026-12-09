@@ -1,0 +1,88 @@
+### Unless otherwise noted, all blobs are extracted from I9505XXUPQG1_I9505NEEPQG1_NEE
+
+## Bluetooth
+vendor/lib/libaptX_encoder.so|984739a0bc968e18f75ced205733fe3f51c2d4f0
+
+## Bluetooth firmware
+vendor/firmware/bcm4335.hcd|e52bf97512d26d8a61b0d5f13338f829681716d7
+vendor/firmware/bcm4335_prepatch.hcd|faad1ad0d0b59412551dc4f60e7b0c04ba362c20
+
+## Thermal
+vendor/bin/mpdecision|f2f62bee58d83a16f649ad63d0520de30bca0d7f
+vendor/bin/thermal-engine|eced9742af48104835dac37980c3cc9929a1ade8;DISABLE_DEPS
+
+## Camera
+# From mako 5.1.1 (LMY48T)
+vendor/bin/mm-qcamera-daemon|e8159d4975e9df403fa3d7c4fe642a66501db819;DISABLE_DEPS
+vendor/lib/libmmjpeg.so|81a737cbc681ac711cf6f37f18d9c30b36176bdb;DISABLE_DEPS
+
+## GPU (Adreno)
+vendor/firmware/a300_pfp.fw|899dbfad4812084971cfc1ff30f06a4b45c2d34c
+vendor/firmware/a300_pm4.fw|94529206b45b6e9f6ed30dadabe4244a88a60975
+vendor/firmware/vidc_1080p.fw|2a3d511b47a85c926e745b1078891c6ba4a6c256
+vendor/lib/egl/eglsubAndroid.so|7c61aa658248fd89e86c67bbb8b837b68eae9588
+vendor/lib/egl/libEGL_adreno.so|18d2a997d8355881e2d03b92d949487b1de1e424
+vendor/lib/egl/libGLESv1_CM_adreno.so|b5cb44d29a280ba77246a5e08d87bc8e3b7cfa3f
+vendor/lib/egl/libGLESv2_adreno.so|99ecbfd42293f8ff040c6477dbf4d81421e1d1af
+vendor/lib/egl/libq3dtools_adreno.so|ef35bcdb8754b4c5e88afb1386a55d193c074d63
+vendor/lib/libadreno_utils.so|63f1406713ac00f3a95d8c299705c4f4c6f4b2db
+vendor/lib/libC2D2.so|ffc822ea2a1c867934096b9d5d17482254e424e4
+vendor/lib/libc2d30-a3xx.so|c69ae6dde6ef1670b93f2ad501c2087d162cd0eb
+vendor/lib/libgsl.so|4b8d8fb80b390b1570828f5d36d7ca83c08ebaa3
+vendor/lib/libsc-a3xx.so|572fb8a4439d956151cf7571f9ccdce33e811520
+
+## Radio
+# From deb MOB30X
+vendor/bin/efsks|3789db5d36b87b11cdb08705be457346a26ad14c
+vendor/bin/ks|863e65aec8479fab7d94f1a82b95b37d95c70433
+vendor/bin/qcks|f3a535d1ba63a2d31eb6528b2e34011733bd637d
+vendor/bin/qmuxd|e2aa4ab693b754fb7c398cc7a4b6d92e28c0aa6b
+vendor/bin/netmgrd|ac575b0832798933e45b86f6cf48ec76b8084eea
+vendor/lib/libdiag.so|985283135809ac2253e482f9ae442f02f7865ec9
+vendor/lib/libdsutils.so|f1e029d92abf61513d05a81e8d2280c20fd41815
+vendor/lib/libidl.so|c40e802706afea5875ce4432cea8a0b47ac9368f
+vendor/lib/libnetmgr.so|73861569db1db7b64a687d74e174ad6cfa4f2112
+vendor/lib/libqcci_legacy.so|170d5a0636fd65109edffad8bada31833e882f14
+vendor/lib/libqdi.so|520afba19b0d10aa76c8c211db6bc3a063d44647
+vendor/lib/libqdp.so|5db21fda3d88bf14a98071061b5078933339775f
+vendor/lib/libqmi.so|ce3b9610aba09696b37cacda9c4860a97502569c
+vendor/lib/libqmi_cci.so|2c04ee405b8d1e3a91883ec5f99ce220602acd63
+vendor/lib/libqmi_client_qmux.so|e6d3f49a90d29592d22a015fa36af3c0d34d0154
+vendor/lib/libqmi_common_so.so|b7b5ef91255892f40d90fce23a67729d59931b01
+vendor/lib/libqmi_csi.so|58fa192caf17bd423727157609bdbbd3f002f56c
+vendor/lib/libqmi_encdec.so|646adac3d29fab55ede8b190c48786c13649b24f
+vendor/lib/libqmiservices.so|b64993179780924f01d32f6c56f67fcf5bffa65c
+vendor/lib/libril-qc-qmi-1.so|4d01f7ab7daae19bccc48f6491d951b7d255bb79
+vendor/lib/libril-qcril-hook-oem.so|ed231b03c05fa98664d2853996d2d4b16a00d840
+
+## Network
+vendor/bin/radish|b4efb791deb2480ab06891257455d60e46667363
+
+## GPS
+vendor/bin/irsc_util|8fa8301528dbdff201cd9b0f0bc10bb22196af4a
+vendor/lib/libdsi_netctrl.so|af1c26710b34f651caeea3e42f5a3eea110afc84
+vendor/lib/libgeofence.so|bab070a45ddd6f915838f503b93d0daa8bd7645e;DISABLE_DEPS
+vendor/lib/libizat_core.so|59ffd5f9db462789950dd33216b8c39ac61ef8e0;DISABLE_DEPS
+vendor/lib/libloc_api_v02.so|5c46f5e5dc43cbc6ef68c9497b01f7e14968ee74
+vendor/lib/libloc_ds_api.so|27615462283b9744758a853af83c3f5cc23f2ce8
+
+## Sensors
+vendor/lib/hw/sensors.vendor.msm8960.so|e7db2eabd40ecd52a0e74379b1f2a0dc7fc17281;DISABLE_DEPS
+vendor/lib/libsam.so|f39effc48ca6a50bda1fa98e6ef119be746eb1c7;DISABLE_DEPS
+vendor/lib/libsensirion_j1.so|02355881d61d1a5d28ff429db93d20af8ab1121d
+
+## NFC firmware
+vendor/firmware/bcm2079xB4_firmware.ncd|615676c2731e721341935ecc2c293dc406eba408
+vendor/firmware/bcm2079xB4_pre_firmware.ncd|b08814394e965f0743f2f2ae3aeaa3a3e95308ed
+
+## Perf
+vendor/lib/libqti-perfd-client.so|ed6864ea0ec3f35d2c2a80a8a17d13c54f1b68c7;DISABLE_DEPS
+
+## DRM
+vendor/lib/mediadrm/libwvdrmengine.so|2f70d96729bc35389d98ab3a1e8f48f4f7b659c2
+
+## Wi-Fi
+vendor/etc/wifi/bcmdhd_apsta.bin|8186a08824fad3df32e9c290b3729db3731df5be
+vendor/etc/wifi/bcmdhd_sta.bin|6f6fe409f577f00852da0e05222138241a941da1
+
+vendor/bin/macloader

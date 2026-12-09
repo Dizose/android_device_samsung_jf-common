@@ -1,0 +1,5 @@
+service vendor.vibrator-hal-jf /vendor/bin/hw/android.hardware.vibrator-service.jf
+    interface aidl android.hardware.vibrator.IVibrator/default
+    class hal
+    user system
+    group system

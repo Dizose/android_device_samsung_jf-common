@@ -1,0 +1,2 @@
+allow surfaceflinger vendor_sysfs_public:file r_file_perms;
+allow surfaceflinger sysfs_thermal:file r_file_perms;

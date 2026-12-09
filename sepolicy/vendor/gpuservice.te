@@ -1,0 +1,1 @@
+allow gpuservice vendor_opengles_prop:file r_file_perms;

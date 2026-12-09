@@ -1,0 +1,3 @@
+vendor_restricted_prop(sensors_dbg_prop);
+vendor_restricted_prop(vendor_modprobe_prop);
+vendor_restricted_prop(wfd_vendor_debug_prop);

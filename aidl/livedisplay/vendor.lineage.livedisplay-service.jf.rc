@@ -1,0 +1,7 @@
+service vendor.livedisplay-hal-jf /vendor/bin/hw/vendor.lineage.livedisplay-service.jf
+    interface aidl vendor.lineage.livedisplay.IDisplayColorCalibration/default
+    interface aidl vendor.lineage.livedisplay.IDisplayModes/default
+    interface aidl vendor.lineage.livedisplay.ISunlightEnhancement/default
+    class hal
+    user system
+    group system

@@ -1,0 +1,75 @@
+cc_library_shared {
+    name: "libgps.utils",
+    vendor: true,
+    srcs: [
+        "utils/loc_log.cpp",
+        "utils/loc_cfg.cpp",
+        "utils/msg_q.c",
+        "utils/linked_list.c",
+        "utils/loc_target.cpp",
+        "utils/loc_timer.c",
+        "platform_lib_abstractions/elapsed_millis_since_boot.cpp",
+    ],
+    shared_libs: [
+        "libutils",
+        "libcutils",
+        "liblog",
+    ],
+    header_libs: ["libgps.utils_headers", "libhardware_headers"],
+    cflags: [
+        "-fno-short-enums",
+        "-D_ANDROID_",
+        "-Wno-error",
+        "-Wno-format",
+        "-Wno-unused-parameter",
+    ],
+    ldflags: ["-Wl,--export-dynamic"],
+}
+
+cc_library_headers {
+    name: "libgps.utils_headers",
+    vendor: true,
+    export_include_dirs: [
+        "utils",
+        "platform_lib_abstractions",
+    ],
+}
+
+
+cc_library_shared {
+    name: "libloc_core",
+    vendor: true,
+    srcs: [
+        "core/MsgTask.cpp",
+        "core/LocApiBase.cpp",
+        "core/LocAdapterBase.cpp",
+        "core/ContextBase.cpp",
+        "core/LocDualContext.cpp",
+        "core/loc_core_log.cpp",
+    ],
+    shared_libs: [
+        "libutils",
+        "liblog",
+        "libcutils",
+        "libgps.utils",
+        "libdl",
+        "libprocessgroup",
+    ],
+    header_libs: [
+        "libgps.utils_headers",
+        "libloc_core_headers",
+        "libhardware_headers",
+    ],
+    cflags: [
+        "-fno-short-enums",
+        "-D_ANDROID_",
+        "-Wno-error",
+        "-Wno-unused-parameter",
+    ],
+}
+
+cc_library_headers {
+    name: "libloc_core_headers",
+    vendor: true,
+    export_include_dirs: ["core"],
+}

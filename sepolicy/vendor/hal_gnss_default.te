@@ -1,0 +1,2 @@
+allow hal_gnss_default mdm_device:chr_file r_file_perms;
+allow hal_gnss_default vendor_sysfs_public:file r_file_perms;
