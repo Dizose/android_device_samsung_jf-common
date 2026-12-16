@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Local manifest for the Galaxy S4 (jfltexx) Android 16 / LineageOS 23.2 port.
+  Copy to .repo/local_manifests/ on top of a lineage-23.2 checkout, run
+  `repo sync`, then apply jf-common/patches/*.patch (see patches/README.md).
+-->
+<manifest>
+  <remote name="dizose" fetch="https://github.com/Dizose/" />
+  <project name="android_device_samsung_jfltexx" path="device/samsung/jfltexx" remote="dizose" revision="main" />
+  <project name="android_device_samsung_jf-common" path="device/samsung/jf-common" remote="dizose" revision="main" />
+  <project name="android_device_samsung_qcom-common" path="device/samsung/qcom-common" remote="dizose" revision="main" />
+  <project name="android_kernel_samsung_jf" path="kernel/samsung/jf" remote="dizose" revision="android-16-wip" />
+
+  <!-- msm8960 display/audio/media HALs ported to Android 16 -->
+  <remote name="aries-a16" fetch="https://github.com/xiaomi-classic-dev/" />
+  <project name="android_hardware_qcom_audio" path="hardware/qcom-caf/msm8960/audio" remote="aries-a16" revision="08f457771a61a1388907ce61f65d2d1df6427d81" />
+  <project name="android_hardware_qcom_display" path="hardware/qcom-caf/msm8960/display" remote="aries-a16" revision="7bdc9baa26c3b278243d55c3cce832a554d3b48b" />
+  <project name="android_hardware_qcom_media" path="hardware/qcom-caf/msm8960/media" remote="aries-a16" revision="b52d1549fa253f187441f8b6c93af229a917e7b0" />
+
+  <project path="hardware/samsung" remote="github" name="LineageOS/android_hardware_samsung" />
+</manifest>

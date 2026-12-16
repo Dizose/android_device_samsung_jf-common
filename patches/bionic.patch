@@ -204,3 +204,45 @@ index ce1337c51..c01ed476c 100644
    if (!si->prelink_image()) __linker_cannot_link(g_argv[0]);
  
    // add somain to global group
+diff --git a/linker/linker_process_sdk_overrides.h b/linker/linker_process_sdk_overrides.h
+new file mode 100644
+index 000000000..4e9c11fdc
+--- /dev/null
++++ b/linker/linker_process_sdk_overrides.h
+@@ -0,0 +1,36 @@
++/* SPDX-License-Identifier: BSD-2-Clause */
++#pragma once
++
++#include <string_view>
++
++// A build-time list of exact canonical executable paths, not argv[0] or basenames.
++// Entries are separated by ':' and use the form /absolute/path=target_sdk.
++// Return zero for no match or an invalid matched entry; never silently broaden scope.
++inline int get_process_sdk_version_override(std::string_view executable_path,
++                                            std::string_view overrides,
++                                            int platform_sdk) {
++  if (executable_path.empty() || executable_path.front() != '/' || platform_sdk < 21) return 0;
++  while (!overrides.empty()) {
++    const size_t separator = overrides.find(':');
++    const std::string_view entry = overrides.substr(0, separator);
++    if (separator == std::string_view::npos) {
++      overrides = {};
++    } else {
++      overrides.remove_prefix(separator + 1);
++    }
++
++    const size_t equals = entry.find('=');
++    if (equals == std::string_view::npos || entry.substr(0, equals) != executable_path) continue;
++    const std::string_view sdk_text = entry.substr(equals + 1);
++    if (sdk_text.empty()) return 0;
++    int sdk = 0;
++    for (const char c : sdk_text) {
++      if (c < '0' || c > '9') return 0;
++      const int digit = c - '0';
++      if (sdk > (platform_sdk - digit) / 10) return 0;
++      sdk = sdk * 10 + digit;
++    }
++    return sdk >= 21 && sdk <= platform_sdk ? sdk : 0;
++  }
++  return 0;
++}

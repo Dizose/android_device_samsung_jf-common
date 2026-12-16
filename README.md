@@ -19,3 +19,4 @@ Notable parts:
   compatibility layer for the RIL v11 Samsung QC blob
 - `S4Kernel/`, `rootdir/vendor/bin/s4_kernelctl.sh`: kernel tuning app
 - `patches/`: required changes in AOSP/LineageOS projects
+- `manifests/s4.xml`: local manifest listing every repo the port needs
