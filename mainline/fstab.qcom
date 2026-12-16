@@ -1,0 +1,22 @@
+# Android fstab file, mainline kernel (by-name links from androidboot.boot_devices).
+# The filesystem that contains the filesystem checker binary (typically /system) cannot
+# specify MF_CHECK, and must come before any filesystems that do specify MF_CHECK
+
+# TODO: Add 'check' as fs_mgr_flags with data partition.
+# Currently we dont have e2fsck compiled. So fs check would failed.
+# NOTE: fstab.aosp_common is used for aosp. Make changes there as well.
+
+#<src>                                           <mnt_point>    <type>  <mnt_flags and options>                                                                       <fs_mgr_flags>
+/dev/block/by-name/system    /system        ext4    ro,barrier=1                                                                                  wait
+/dev/block/by-name/userdata  /data          ext4    rw,nosuid,nodev,noatime,noauto_da_alloc,journal_async_commit                                  wait,latemount,check,formattable,length=-16384
+/dev/block/by-name/cache     /cache         ext4    rw,nosuid,nodev,noatime,noauto_da_alloc,journal_async_commit                                  wait,formattable
+/dev/block/by-name/efs       /efs           ext4    rw,nosuid,nodev,noatime,noauto_da_alloc,journal_async_commit,no_sehash_xattr                  wait,notrim
+/dev/block/by-name/apnhlos   /firmware      vfat    ro,uid=1000,gid=1000,dmask=227,fmask=337                                                      wait
+/dev/block/by-name/mdm       /firmware-mdm  vfat    ro,uid=1000,gid=1000,dmask=227,fmask=337                                                      wait
+/dev/block/by-name/boot      /boot          emmc    defaults                                                                                      recoveryonly
+/dev/block/by-name/recovery  /recovery      emmc    defaults                                                                                      recoveryonly
+/dev/block/by-name/fota      /misc          emmc    defaults                                                                                      defaults
+
+/devices/platform/soc/12180000.mmc/mmc_host*     auto           auto    defaults                                                                                      voldmanaged=sdcard1:auto,encryptable=userdata
+/devices/platform/soc/12500000.usb/*             auto           auto    defaults                                                                                      voldmanaged=usb:auto
+/dev/block/zram0                                  none           swap    defaults                                                                                      zramsize=1073741824,max_comp_streams=-1

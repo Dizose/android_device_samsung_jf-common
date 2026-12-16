@@ -27,3 +27,5 @@ Notable parts:
 - `S4Kernel/`, `rootdir/vendor/bin/s4_kernelctl.sh`: kernel tuning app
 - `patches/`: required changes in AOSP/LineageOS projects
 - `manifests/s4.xml`: local manifest listing every repo the port needs
+- `mainline/`: optional build on the mainline Linux kernel with Mesa graphics
+  (`export JF_MAINLINE_KERNEL=true`, see `mainline/README.md`)

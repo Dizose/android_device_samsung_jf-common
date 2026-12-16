@@ -1,0 +1,31 @@
+# Mainline kernel only (installed by mainline/mainline.mk).
+#
+# init.qcom.rc still starts the Qualcomm daemons of the 3.4 kernel. Their
+# device nodes (/dev/kgsl-*, /dev/smd*, /dev/msm_*, mpdecision sysfs) do not
+# exist on mainline, so they would crash and restart forever: stop them.
+
+on property:init.svc.vendor.mpdecision=running
+    stop vendor.mpdecision
+
+on property:init.svc.vendor.thermal-engine=running
+    stop vendor.thermal-engine
+
+on property:init.svc.vendor.qmuxd=running
+    stop vendor.qmuxd
+
+on property:init.svc.vendor.netmgrd=running
+    stop vendor.netmgrd
+
+on property:init.svc.vendor.qcamerasvr=running
+    stop vendor.qcamerasvr
+
+on property:init.svc.vendor.irsc_util=running
+    stop vendor.irsc_util
+
+# The MDM9215 modem is booted by the kernel driver (qcom_ext_mdm) plus the
+# mdm-sahara loader, not by qcks.
+on property:init.svc.vendor.kickstart=running
+    stop vendor.kickstart
+
+on property:init.svc.vendor.insmod_sh=running
+    stop vendor.insmod_sh

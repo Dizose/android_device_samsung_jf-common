@@ -131,7 +131,7 @@ TARGET_NO_RPC := true
 TARGET_SPECIFIC_HEADER_PATH += $(COMMON_PATH)/include
 
 # Manifests
-DEVICE_MANIFEST_FILE := $(COMMON_PATH)/manifest.xml
+DEVICE_MANIFEST_FILE := $(COMMON_PATH)/manifest.xml $(COMMON_PATH)/manifest_legacy_graphics.xml
 DEVICE_MATRIX_FILE := $(COMMON_PATH)/compatibility_matrix.xml
 DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE := $(COMMON_PATH)/framework_compatibility_matrix.xml
 
@@ -224,4 +224,11 @@ endif
 # TWRP (optional)
 ifeq ($(WITH_TWRP),true)
 -include $(COMMON_PATH)/twrp.mk
+endif
+
+# Mainline Linux kernel (export JF_MAINLINE_KERNEL=true), overrides the
+# kernel, cmdline, graphics and manifest settings above.
+JF_MAINLINE_KERNEL ?= false
+ifeq ($(JF_MAINLINE_KERNEL),true)
+include $(COMMON_PATH)/mainline/BoardConfigMainline.mk
 endif

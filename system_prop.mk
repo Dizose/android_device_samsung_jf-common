@@ -60,7 +60,10 @@ PRODUCT_PROPERTY_OVERRIDES += \
     wifi.interface=wlan0
 
 # Linux 3.4 on jflte has no eBPF map syscalls required by Android 16.
+# The mainline kernel build sets its own values in mainline/mainline.mk.
+ifneq ($(JF_MAINLINE_KERNEL),true)
 PRODUCT_SYSTEM_PROPERTIES += ro.s4.legacy_kernel=true
+endif
 
 # Charger
 PRODUCT_PRODUCT_PROPERTIES += \

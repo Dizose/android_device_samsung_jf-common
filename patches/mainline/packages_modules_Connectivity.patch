@@ -1,0 +1,54 @@
+diff --git a/bpf/loader/NetBpfLoad.cpp b/bpf/loader/NetBpfLoad.cpp
+--- a/bpf/loader/NetBpfLoad.cpp
++++ b/bpf/loader/NetBpfLoad.cpp
+@@ -1637,20 +1637,29 @@
+         ALOGW("Android 25Q4 requires kernel 5.10.");
+     }
+ 
++    // Galaxy S4 (jflte) on a mainline kernel: Arm 32-bit kernel and userspace
++    // with a post-6.7 kernel. Upstream refuses this combination; the device has
++    // no 64-bit CPU, so log the problems and keep loading the programs.
++    const bool jfMainline32 = isArm() && isKernel32Bit() &&
++            android::base::GetBoolProperty("ro.s4.mainline_kernel", false);
++    if (jfMainline32) {
++        ALOGW("jflte mainline: allowing 32-bit Arm kernel %07x with 32-bit userspace", kernelVer);
++    }
++
+     // Technically already required by U, but only enforce on V+
+     // see also: //system/netd/tests/kernel_test.cpp TestKernel64Bit
+-    if (isAtLeastV && isKernel32Bit() && isAtLeastKernelVersion(5, 16)) {
++    if (!jfMainline32 && isAtLeastV && isKernel32Bit() && isAtLeastKernelVersion(5, 16)) {
+         ALOGE("Android V+ platform with 32 bit kernel version >= 5.16.0 is unsupported");
+         if (!isTV()) return 8;
+     }
+ 
+-    if (isKernel32Bit() && isAtLeast25Q2) {
++    if (!jfMainline32 && isKernel32Bit() && isAtLeast25Q2) {
+         ALOGE("Android 25Q2 requires 64 bit kernel.");
+         return 9;
+     }
+ 
+     // 6.6 is highest version supported by Android V, so this is effectively W+ (sdk=36+)
+-    if (isKernel32Bit() && isAtLeastKernelVersion(6, 7)) {
++    if (!jfMainline32 && isKernel32Bit() && isAtLeastKernelVersion(6, 7)) {
+         ALOGE("Android platform with 32 bit kernel version >= 6.7.0 is unsupported");
+         return 10;
+     }
+@@ -1715,7 +1724,7 @@
+      * Note, however, that TV and Wear devices will continue to support 32-bit userspace
+      * on ARM64.
+      */
+-    if (isUserspace32bit() && isAtLeastKernelVersion(6, 2)) {
++    if (!jfMainline32 && isUserspace32bit() && isAtLeastKernelVersion(6, 2)) {
+         // Stuff won't work reliably, but...
+         if (isArm() && (isTV() || isWear())) {
+             // exempt Arm TV or Wear devices (arm32 ABI is far less problematic than x86-32)
+@@ -1740,7 +1749,7 @@
+     // Since officially Android only supports LTS, 6.13+ really means 6.18+,
+     // and won't be supported before 2026, most likely Android 17 / 26Q2.
+     // 6.13+ (implying 26Q2+) requires 64-bit userspace.
+-    if (isUserspace32bit() && isAtLeastKernelVersion(6, 13)) {
++    if (!jfMainline32 && isUserspace32bit() && isAtLeastKernelVersion(6, 13)) {
+         // due to previous check only reachable on Arm && (<=T kernel uprev || TV || Wear)
+         ALOGE("64-bit userspace required on 6.13+ kernels.");
+         return 14;

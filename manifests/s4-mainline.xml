@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Extra projects for the mainline-kernel build (JF_MAINLINE_KERNEL=true).
+  Copy next to s4.xml in .repo/local_manifests/ and repo sync.
+  Use the mainline-kernel branches of jf-common and jfltexx in s4.xml.
+-->
+<manifest>
+  <!-- APQ8064 mainline (apq8064-mainline v7.2) + jflte drivers -->
+  <project name="linux" path="kernel/samsung/jf-mainline" remote="dizose" revision="jflte/android" clone-depth="1" />
+
+  <!-- Upstream Mesa: its android/Android.mk builds with meson inside the
+       tree (BOARD_MESA3D_USES_MESON_BUILD). AOSP's copy only carries the
+       gfxstream build. Needs meson, ninja and python3-mako on the host. -->
+  <remote name="freedesktop" fetch="https://gitlab.freedesktop.org/" />
+  <remove-project name="platform/external/mesa3d" />
+  <project name="mesa/mesa" path="external/mesa3d" remote="freedesktop" revision="refs/tags/mesa-26.3.2" clone-depth="1" />
+</manifest>

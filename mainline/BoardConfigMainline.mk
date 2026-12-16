@@ -1,0 +1,41 @@
+#
+# Board settings for the mainline Linux kernel (APQ8064 community tree +
+# jflte drivers) instead of the Samsung 3.4 kernel.
+#
+# Enable with JF_MAINLINE_KERNEL=true in the environment before lunch:
+#     export JF_MAINLINE_KERNEL=true
+#
+# Kernel tree: https://github.com/Dizose/linux branch jflte/android,
+# checked out at kernel/samsung/jf-mainline (see mainline/README.md).
+#
+
+# Kernel
+TARGET_KERNEL_SOURCE := kernel/samsung/jf-mainline
+TARGET_KERNEL_CONFIG := qcom-apq8064_defconfig jflte_android.config
+TARGET_KERNEL_RECOVERY_CONFIG :=
+TARGET_KERNEL_CLANG_COMPILE := true
+TARGET_KERNEL_ADDITIONAL_FLAGS := LLVM=1 LLVM_IAS=1
+
+# The Samsung aboot has no device tree support: append the DTB to zImage.
+BOARD_KERNEL_IMAGE_NAME := zImage
+BOARD_KERNEL_APPEND_DTBS := qcom/qcom-apq8064-samsung-jflte.dtb
+
+# Mainline calls the eMMC controller soc/12400000.mmc; init uses this to
+# create /dev/block/by-name. No msm_rtb / ehci-hcd options on mainline.
+BOARD_KERNEL_CMDLINE := \
+    androidboot.hardware=qcom \
+    androidboot.boot_devices=soc/12400000.mmc \
+    androidboot.selinux=permissive \
+    console=tty0 \
+    printk.devkmsg=on
+
+# Graphics: Mesa (freedreno, Adreno 320) built with meson in the tree.
+BOARD_MESA3D_USES_MESON_BUILD := true
+BOARD_MESA3D_GALLIUM_DRIVERS := freedreno
+BOARD_MESA3D_VULKAN_DRIVERS :=
+
+# VINTF: no HIDL graphics/memtrack HALs (manifest_legacy_graphics.xml).
+DEVICE_MANIFEST_FILE := $(COMMON_PATH)/manifest.xml
+
+# SELinux labels for Mesa, minigbm and drm_hwcomposer.
+BOARD_VENDOR_SEPOLICY_DIRS += $(COMMON_PATH)/mainline/sepolicy/vendor

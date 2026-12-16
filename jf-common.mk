@@ -24,6 +24,14 @@ AB_OTA_UPDATER := false
 # Galaxy S4 launched with Android 4.3 (API 18).
 PRODUCT_SHIPPING_API_LEVEL := 18
 
+# Mainline Linux kernel instead of the Samsung 3.4 one:
+#     export JF_MAINLINE_KERNEL=true
+# before lunch. See mainline/README.md.
+JF_MAINLINE_KERNEL ?= false
+ifeq ($(JF_MAINLINE_KERNEL),true)
+$(call inherit-product, $(LOCAL_PATH)/mainline/mainline.mk)
+endif
+
 # ART: kernel 3.4 has no userfaultfd, so the runtime always falls back to the
 # CC collector. With the default (kernel version unknown at build time) the
 # boot image and every odex are compiled for CMC, get rejected on device and
@@ -145,7 +153,9 @@ PRODUCT_PACKAGES += \
     libsensorndkbridge \
     Aperture
 
-# Display
+# Display (Qualcomm KGSL/MDP HALs, 3.4 kernel only; mainline uses Mesa,
+# see mainline/mainline.mk)
+ifneq ($(JF_MAINLINE_KERNEL),true)
 PRODUCT_PACKAGES += \
     android.hardware.graphics.allocator@2.0-impl \
     android.hardware.graphics.allocator@2.0-service \
@@ -157,6 +167,7 @@ PRODUCT_PACKAGES += \
     gralloc.msm8960 \
     hwcomposer.msm8960 \
     memtrack.msm8960
+endif
 
 # DRM
 PRODUCT_PACKAGES += \
@@ -263,9 +274,12 @@ PRODUCT_PACKAGES += \
 # interaction/launch boost hints meant for the jf HAL.
 
 # Ramdisk
+ifneq ($(JF_MAINLINE_KERNEL),true)
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/fstab.qcom:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.qcom \
-    $(LOCAL_PATH)/rootdir/fstab.ramdisk:$(TARGET_COPY_OUT_RAMDISK)/fstab.qcom \
+    $(LOCAL_PATH)/rootdir/fstab.ramdisk:$(TARGET_COPY_OUT_RAMDISK)/fstab.qcom
+endif
+PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/init.qcom.power.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.qcom.power.rc \
     $(LOCAL_PATH)/rootdir/init.qcom.power.rc:recovery/root/init.recovery.qcom.rc \
     $(LOCAL_PATH)/rootdir/init.qcom.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.qcom.rc \
