@@ -3,3 +3,18 @@ cc_library_static {
     include_dirs: ["device/samsung/jf-common/include"],
     srcs: ["CameraParameters.cpp"],
 }
+
+// camera.vendor.msm8960.so NEEDs libcamera_client.so for android::CameraParameters only.
+// The system copy is not visible from the vendor (sphal) linker namespace on Android 16.
+cc_library_shared {
+    name: "libcamera_client.jf-vendor",
+    stem: "libcamera_client",
+    vendor: true,
+    include_dirs: ["device/samsung/jf-common/include"],
+    srcs: ["CameraParameters.cpp"],
+    shared_libs: [
+        "liblog",
+        "libutils",
+    ],
+    header_libs: ["libhardware_headers"],
+}

@@ -1,0 +1,39 @@
+// HAL3on1: a camera3 (HAL3) module that drives the legacy HAL1 stack
+// (camera.legacy.msm8960 -> camera.vendor.msm8960). Android 12+ cameraserver
+// accepts only HAL3 devices, so this replaces the HAL1 path.
+// Imported from github.com/acroreiser/android_device_lenovo_a6010 (lineage-22.1,
+// camera/hal3on1), Apache-2.0.
+cc_library_shared {
+    name: "camera.msm8960",
+    relative_install_path: "hw",
+    vendor: true,
+    compile_multilib: "32",
+    srcs: ["HAL3on1-adapter.cpp"],
+    include_dirs: [
+        "system/media/camera/include",
+    ],
+    shared_libs: [
+        "libhardware",
+        "liblog",
+        "libutils",
+        "libcutils",
+        "libbase",
+        "libhidlbase",
+        "libcamera_metadata",
+        "libui",
+    ],
+    static_libs: [
+        "android.hardware.camera.common-helper",
+    ],
+    header_libs: [
+        "libnativebase_headers",
+        "libhardware_headers",
+    ],
+    cflags: [
+        "-Wno-unused-parameter",
+        "-Wno-unused-variable",
+        "-Wno-unused-function",
+        "-Wno-format",
+        "-Wno-error",
+    ],
+}
