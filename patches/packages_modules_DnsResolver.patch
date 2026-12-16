@@ -1,0 +1,27 @@
+diff --git a/DnsProxyListener.cpp b/DnsProxyListener.cpp
+index 79875107..e29f9510 100644
+--- a/DnsProxyListener.cpp
++++ b/DnsProxyListener.cpp
+@@ -17,6 +17,7 @@
+ #include "DnsProxyListener.h"
+ 
+ #include <arpa/inet.h>
++#include <android-base/properties.h>
+ #include <dirent.h>
+ #include <dlfcn.h>
+ #include <linux/if.h>
+@@ -688,6 +689,14 @@ typedef int (*IsUidBlockedFn)(uid_t, bool);
+ IsUidBlockedFn ADnsHelper_isUidNetworkingBlocked;
+ 
+ IsUidBlockedFn resolveIsUidNetworkingBlockedFn() {
++    // S4's legacy 3.4 kernel has no cgroup-v2/eBPF support. Android 16's
++    // tethering DNS helper aborts netd while trying to initialize those maps.
++    // Keep this compatibility bypass limited to the explicit diagnostic boot.
++    if (android::base::GetBoolProperty("ro.boot.s4_bootdiag", false)) {
++        LOG(WARNING) << "S4_BOOTDIAG: skipping tethering DNS BPF helper on legacy kernel";
++        return nullptr;
++    }
++
+     // Related BPF maps were mainlined from T, but we want to init on S too.
+     if (!isAtLeastS()) return nullptr;
+ 

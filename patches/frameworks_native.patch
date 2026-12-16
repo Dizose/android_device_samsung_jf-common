@@ -1,0 +1,82 @@
+diff --git a/libs/gui/BLASTBufferQueue.cpp b/libs/gui/BLASTBufferQueue.cpp
+index 05fbc148d2..9ec51ca571 100644
+--- a/libs/gui/BLASTBufferQueue.cpp
++++ b/libs/gui/BLASTBufferQueue.cpp
+@@ -28,6 +28,7 @@
+ #include <gui/BufferQueueConsumer.h>
+ #include <gui/BufferQueueCore.h>
+ #include <gui/BufferQueueProducer.h>
++#include <limits>
+ #include <sys/epoll.h>
+ #include <sys/eventfd.h>
+ 
+@@ -1469,6 +1470,19 @@ status_t BufferReleaseReader::readBlocking(ReleaseCallbackId& outId, sp<Fence>&
+     do {
+         eventCount = epoll_pwait2(mEpollFd.get(), &event, 1 /*maxevents*/,
+                                   timespec ? &(*timespec) : nullptr, nullptr /*sigmask*/);
++        if (eventCount == -1 && errno == ENOSYS) {
++            // Kernels without epoll_pwait2 still support a millisecond timeout.
++            // Round up so that a positive sub-millisecond wait does not become a poll.
++            int timeoutMs = -1;
++            if (timeout >= 0) {
++                constexpr nsecs_t kNanosPerMs = 1000000;
++                const nsecs_t roundedMs =
++                        timeout / kNanosPerMs + (timeout % kNanosPerMs != 0);
++                constexpr int kMaxTimeoutMs = std::numeric_limits<int>::max();
++                timeoutMs = roundedMs > kMaxTimeoutMs ? kMaxTimeoutMs : static_cast<int>(roundedMs);
++            }
++            eventCount = epoll_wait(mEpollFd.get(), &event, 1 /*maxevents*/, timeoutMs);
++        }
+     } while (eventCount == -1 && errno == EINTR);
+ 
+     if (eventCount == -1) {
+diff --git a/services/gpuservice/gpumem/GpuMem.cpp b/services/gpuservice/gpumem/GpuMem.cpp
+index d0783df109..ad19ad5389 100644
+--- a/services/gpuservice/gpumem/GpuMem.cpp
++++ b/services/gpuservice/gpumem/GpuMem.cpp
+@@ -20,6 +20,7 @@
+ 
+ #include "gpumem/GpuMem.h"
+ 
++#include <android-base/properties.h>
+ #include <android-base/stringprintf.h>
+ #include <libbpf.h>
+ #include <bpf/WaitForProgsLoaded.h>
+@@ -40,6 +41,12 @@ GpuMem::~GpuMem() {
+ }
+ 
+ void GpuMem::initialize() {
++    // Kernels without eBPF never set bpf.progs_loaded; waiting would spin forever.
++    if (base::GetBoolProperty("ro.s4.legacy_kernel", false)) {
++        ALOGI("Skipping GPU memory BPF tracking on legacy kernel");
++        return;
++    }
++
+     // Make sure bpf programs are loaded
+     bpf::waitForProgsLoaded();
+ 
+diff --git a/services/gpuservice/gpuwork/GpuWork.cpp b/services/gpuservice/gpuwork/GpuWork.cpp
+index ccd5f3690e..49d8a9a2fb 100644
+--- a/services/gpuservice/gpuwork/GpuWork.cpp
++++ b/services/gpuservice/gpuwork/GpuWork.cpp
+@@ -20,6 +20,7 @@
+ 
+ #include "gpuwork/GpuWork.h"
+ 
++#include <android-base/properties.h>
+ #include <android-base/stringprintf.h>
+ #include <binder/PermissionCache.h>
+ #include <bpf/WaitForProgsLoaded.h>
+@@ -117,6 +118,12 @@ GpuWork::~GpuWork() {
+ }
+ 
+ void GpuWork::initialize() {
++    // Kernels without eBPF never set bpf.progs_loaded; waiting would spin forever.
++    if (base::GetBoolProperty("ro.s4.legacy_kernel", false)) {
++        ALOGI("Skipping GPU work BPF tracking on legacy kernel");
++        return;
++    }
++
+     // Workaround b/347947040 by allowing time for statsd / bpf setup.
+     std::this_thread::sleep_for(std::chrono::seconds(30));
+ 

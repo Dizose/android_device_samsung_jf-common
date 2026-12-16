@@ -1,0 +1,159 @@
+diff --git a/hal/Android.mk b/hal/Android.mk
+index 5361eae..9a1bf24 100644
+--- a/hal/Android.mk
++++ b/hal/Android.mk
+@@ -42,6 +42,13 @@ ifeq ($(strip $(AUDIO_USE_LL_AS_PRIMARY_OUTPUT)),true)
+     LOCAL_CFLAGS += -DUSE_LL_AS_PRIMARY_OUTPUT
+ endif
+ 
++# Report Audio HAL API 3.0 and expose audio-patch routing. Default off; the
++# patch ops compile and link regardless, but are only used by the @6.0 wrapper
++# once this reports 3.0. Flip on for on-device A/B testing of audio routing.
++ifeq ($(strip $(AUDIO_FEATURE_ENABLED_HAL_API_30)),true)
++    LOCAL_CFLAGS += -DS4_AUDIO_HAL_API_30
++endif
++
+ ifeq ($(strip $(AUDIO_FEATURE_ENABLED_PCM_OFFLOAD)),true)
+     LOCAL_CFLAGS += -DPCM_OFFLOAD_ENABLED
+ endif
+diff --git a/hal/audio_hw.c b/hal/audio_hw.c
+index 7262017..1d3cf25 100644
+--- a/hal/audio_hw.c
++++ b/hal/audio_hw.c
+@@ -3315,6 +3315,110 @@ static int adev_close(hw_device_t *device)
+     return 0;
+ }
+ 
++/*
++ * Audio HAL API 3.0 routing control (audio patches).
++ *
++ * The legacy msm8960 device only implements AUDIO_DEVICE_API_VERSION_2_0, so
++ * the HIDL @6.0 wrapper reports supportsAudioPatches()=false and routes every
++ * stream through the old setParameters(routing=...) path.  Android 16's audio
++ * framework prefers the audio-patch path, so expose a minimal patch layer that
++ * simply forwards each patch to this HAL's own, already-working stream routing.
++ * This keeps all the real routing logic (select_devices/backend switching) in
++ * one place instead of duplicating the large patch machinery from newer SoCs.
++ *
++ * Only activated when the HAL reports API 3.0 (S4_AUDIO_HAL_API_30); otherwise
++ * the pointers are assigned but never called by the wrapper, so behaviour is
++ * identical to the 2.0 build.
++ */
++static audio_patch_handle_t s4_next_patch_handle = AUDIO_PATCH_HANDLE_NONE;
++
++static int adev_create_audio_patch(struct audio_hw_device *dev,
++                                   unsigned int num_sources,
++                                   const struct audio_port_config *sources,
++                                   unsigned int num_sinks,
++                                   const struct audio_port_config *sinks,
++                                   audio_patch_handle_t *handle)
++{
++    struct audio_device *adev = (struct audio_device *)dev;
++    char kvpairs[32];
++
++    if (!adev || !sources || !sinks || !handle || num_sources < 1 || num_sinks < 1)
++        return -EINVAL;
++
++    if (sources[0].type == AUDIO_PORT_TYPE_MIX) {
++        /* Playback: mix source -> one or more output devices. Find the output
++         * stream by its I/O handle and reuse its set_parameters routing. */
++        audio_io_handle_t io_handle = sources[0].ext.mix.handle;
++        audio_devices_t devices = AUDIO_DEVICE_NONE;
++        struct audio_stream_out *out_stream = NULL;
++        struct listnode *node;
++        unsigned int i;
++
++        for (i = 0; i < num_sinks; i++) {
++            if (sinks[i].type == AUDIO_PORT_TYPE_DEVICE)
++                devices |= sinks[i].ext.device.type;
++        }
++
++        pthread_mutex_lock(&adev->lock);
++        list_for_each(node, &adev->usecase_list) {
++            struct audio_usecase *uc =
++                node_to_item(node, struct audio_usecase, list);
++            if (uc->type == PCM_PLAYBACK && uc->stream.out &&
++                uc->stream.out->handle == io_handle) {
++                out_stream = &uc->stream.out->stream;
++                break;
++            }
++        }
++        pthread_mutex_unlock(&adev->lock);
++
++        if (out_stream == NULL) {
++            ALOGW("%s: no playback stream for io_handle %d", __func__, io_handle);
++        } else if (devices != AUDIO_DEVICE_NONE) {
++            snprintf(kvpairs, sizeof(kvpairs), "%s=%d",
++                     AUDIO_PARAMETER_STREAM_ROUTING, (int)devices);
++            out_stream->common.set_parameters(&out_stream->common, kvpairs);
++        }
++    } else if (sources[0].type == AUDIO_PORT_TYPE_DEVICE) {
++        /* Capture: input device -> mix sink. This HAL serves one input at a
++         * time, so route the active input to the requested source device. */
++        audio_devices_t device = sources[0].ext.device.type;
++        struct stream_in *in = adev->active_input;
++
++        if (in != NULL && device != AUDIO_DEVICE_NONE) {
++            snprintf(kvpairs, sizeof(kvpairs), "%s=%d",
++                     AUDIO_PARAMETER_STREAM_ROUTING, (int)device);
++            in->stream.common.set_parameters(&in->stream.common, kvpairs);
++        }
++    } else {
++        return -EINVAL;
++    }
++
++    *handle = ++s4_next_patch_handle;
++    return 0;
++}
++
++static int adev_release_audio_patch(struct audio_hw_device *dev __unused,
++                                    audio_patch_handle_t handle __unused)
++{
++    /* Routing records are not tracked per patch: the framework creates a new
++     * patch for every route change, which re-drives set_parameters above.
++     * Tearing a route down here would only risk audible pops, so this is a
++     * no-op, which AudioFlinger tolerates. */
++    return 0;
++}
++
++static int adev_get_audio_port(struct audio_hw_device *dev __unused,
++                               struct audio_port *port __unused)
++{
++    return -ENOSYS;
++}
++
++static int adev_set_audio_port_config(struct audio_hw_device *dev __unused,
++                                      const struct audio_port_config *config __unused)
++{
++    return 0;
++}
++
+ /* This returns 1 if the input parameter looks at all plausible as a low latency period size,
+  * or 0 otherwise.  A return value of 1 doesn't mean the value is guaranteed to work,
+  * just that it _might_ work.
+@@ -3360,7 +3464,12 @@ static int adev_open(const hw_module_t *module, const char *name,
+     pthread_mutex_init(&adev->lock, (const pthread_mutexattr_t *) NULL);
+ 
+     adev->device.common.tag = HARDWARE_DEVICE_TAG;
++#ifdef S4_AUDIO_HAL_API_30
++    /* Report 3.0 so the HIDL @6.0 wrapper enables the audio-patch routing path. */
++    adev->device.common.version = AUDIO_DEVICE_API_VERSION_3_0;
++#else
+     adev->device.common.version = AUDIO_DEVICE_API_VERSION_2_0;
++#endif
+     adev->device.common.module = (struct hw_module_t *)module;
+     adev->device.common.close = adev_close;
+ 
+@@ -3381,6 +3490,12 @@ static int adev_open(const hw_module_t *module, const char *name,
+     adev->device.open_input_stream = adev_open_input_stream;
+     adev->device.close_input_stream = adev_close_input_stream;
+     adev->device.dump = adev_dump;
++    /* API 3.0 routing control. Only exercised by the wrapper when the reported
++     * version is >= 3.0 (see S4_AUDIO_HAL_API_30 above); harmless otherwise. */
++    adev->device.create_audio_patch = adev_create_audio_patch;
++    adev->device.release_audio_patch = adev_release_audio_patch;
++    adev->device.get_audio_port = adev_get_audio_port;
++    adev->device.set_audio_port_config = adev_set_audio_port_config;
+ 
+     /* Set the default route before the PCM stream is opened */
+     adev->mode = AUDIO_MODE_NORMAL;

@@ -1,0 +1,114 @@
+diff --git a/packages/SystemUI/src/com/android/systemui/securelockdevice/data/repository/SecureLockDeviceRepository.kt b/packages/SystemUI/src/com/android/systemui/securelockdevice/data/repository/SecureLockDeviceRepository.kt
+index 7034306447b9..f93532843807 100644
+--- a/packages/SystemUI/src/com/android/systemui/securelockdevice/data/repository/SecureLockDeviceRepository.kt
++++ b/packages/SystemUI/src/com/android/systemui/securelockdevice/data/repository/SecureLockDeviceRepository.kt
+@@ -81,12 +81,23 @@ constructor(
+                     }
+ 
+                 updateSecureLockDeviceEnabledState(false)
+-                authenticationPolicyManager?.registerSecureLockDeviceStatusListener(
+-                    backgroundExecutor,
+-                    listener,
+-                )
++                var listenerRegistered = false
++                try {
++                    authenticationPolicyManager?.registerSecureLockDeviceStatusListener(
++                        backgroundExecutor,
++                        listener,
++                    )
++                    listenerRegistered = authenticationPolicyManager != null
++                } catch (e: SecurityException) {
++                    // This optional feature is unavailable on some legacy devices even when the
++                    // SystemUI feature flag is enabled. Keep SystemUI alive and report it disabled.
++                    Log.w(TAG, "Secure Lock Device permission unavailable; disabling feature", e)
++                    updateSecureLockDeviceEnabledState(false)
++                }
+                 awaitClose {
+-                    authenticationPolicyManager?.unregisterSecureLockDeviceStatusListener(listener)
++                    if (listenerRegistered) {
++                        authenticationPolicyManager?.unregisterSecureLockDeviceStatusListener(listener)
++                    }
+                 }
+             }
+         } else {
+diff --git a/services/core/java/com/android/server/audio/SoundEffectsHelper.java b/services/core/java/com/android/server/audio/SoundEffectsHelper.java
+index 8c4efbae0a7c..17a4ba0c9442 100644
+--- a/services/core/java/com/android/server/audio/SoundEffectsHelper.java
++++ b/services/core/java/com/android/server/audio/SoundEffectsHelper.java
+@@ -111,6 +111,12 @@ class SoundEffectsHelper {
+     private final int[] mEffects = new int[AudioManager.NUM_SOUND_EFFECTS]; // indexes in mResources
+     private SoundPool mSoundPool;
+     private SoundPoolLoader mSoundPoolLoader;
++    // Background retries after a failed load. On slow devices the first load
++    // runs at boot while media.extractor / Codec2 are still starting up, one
++    // sample fails to decode and every effect is unloaded until the next tap.
++    private static final int SOUND_EFFECTS_LOAD_MAX_RETRIES = 5;
++    private static final int SOUND_EFFECTS_LOAD_RETRY_DELAY_MS = 10000;
++    private int mLoadRetries = 0;
+     /** callback to provide handle to the player of the sound effects */
+     private final Consumer<PlayerBase> mPlayerAvailableCb;
+ 
+@@ -205,6 +211,14 @@ class SoundEffectsHelper {
+                 if (!success) {
+                     Log.w(TAG, "onLoadSoundEffects(), Error while loading samples");
+                     onUnloadSoundEffects();
++                    if (mLoadRetries < SOUND_EFFECTS_LOAD_MAX_RETRIES) {
++                        mLoadRetries++;
++                        logEvent("scheduling effects load retry " + mLoadRetries);
++                        sendMsg(MSG_LOAD_EFFECTS, 0, 0, null,
++                                SOUND_EFFECTS_LOAD_RETRY_DELAY_MS);
++                    }
++                } else {
++                    mLoadRetries = 0;
+                 }
+             }
+         });
+diff --git a/services/core/java/com/android/server/power/hint/HintManagerService.java b/services/core/java/com/android/server/power/hint/HintManagerService.java
+index 9174855b6466..5eab57804f30 100644
+--- a/services/core/java/com/android/server/power/hint/HintManagerService.java
++++ b/services/core/java/com/android/server/power/hint/HintManagerService.java
+@@ -333,6 +333,16 @@ public final class HintManagerService extends SystemService {
+             } catch (RemoteException e) {
+                 throw new IllegalStateException("Could not contact PowerHAL!", e);
+             }
++        } else {
++            // No AIDL IPower (e.g. legacy devices with only a HIDL power HAL):
++            // report everything as unsupported instead of crashing on null.
++            mSupportInfo = new SupportInfo();
++            mSupportInfo.usesSessions = false;
++            mSupportInfo.headroom = new SupportInfo.HeadroomSupportInfo();
++            mSupportInfo.headroom.isCpuSupported = false;
++            mSupportInfo.headroom.isGpuSupported = false;
++            mSupportInfo.compositionData = new SupportInfo.CompositionDataSupportInfo();
++            mSupportInfo.compositionData.isSupported = false;
+         }
+         if (mSupportInfo.headroom.isCpuSupported) {
+             mCpuHeadroomCache = new HeadroomCache<>(2, mSupportInfo.headroom.cpuMinIntervalMillis);
+diff --git a/services/permission/java/com/android/server/permission/access/appop/AppOpService.kt b/services/permission/java/com/android/server/permission/access/appop/AppOpService.kt
+index 73f1033f36cf..49d5fbf9a62a 100644
+--- a/services/permission/java/com/android/server/permission/access/appop/AppOpService.kt
++++ b/services/permission/java/com/android/server/permission/access/appop/AppOpService.kt
+@@ -124,11 +124,18 @@ class AppOpService(private val service: AccessCheckingService) : AppOpsCheckingS
+                 // Multiple ops might map to a single permission but only one is considered the
+                 // runtime appop calculations.
+                 if (appOpCode == AppOpsManager.permissionToOpCode(permissionName)) {
+-                    val permission =
+-                        checkNotNull(permissions[permissionName]) {
+-                            "Missing permission definition for permission \"$permissionName\"" +
+-                                " associated with app op $appOpCode"
+-                        }
++                    val permission = permissions[permissionName]
++                    if (permission == null) {
++                        // Some flagged permissions can be absent on legacy device builds even
++                        // though the corresponding app-op remains enabled. Do not abort boot for
++                        // an optional permission that PackageManager did not register.
++                        Slog.w(
++                            "AppOpService",
++                            "Missing permission definition for $permissionName associated with " +
++                                "app op $appOpCode; skipping its runtime mapping"
++                        )
++                        return@let
++                    }
+                     if (permission.isRuntime) {
+                         runtimePermissionNameToAppOp[permissionName] = appOpCode
+                         runtimeAppOpToPermissionNames[appOpCode] = permissionName

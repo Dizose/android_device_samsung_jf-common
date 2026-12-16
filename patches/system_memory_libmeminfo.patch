@@ -1,0 +1,47 @@
+diff --git a/sysmeminfo.cpp b/sysmeminfo.cpp
+index 767335f..5e5d2a3 100644
+--- a/sysmeminfo.cpp
++++ b/sysmeminfo.cpp
+@@ -42,12 +42,23 @@
+ #include <android-base/file.h>
+ #include <android-base/logging.h>
+ #include <android-base/parseint.h>
++#include <android-base/properties.h>
+ #include <android-base/stringprintf.h>
+ #include <android-base/unique_fd.h>
+ #include <dmabufinfo/dmabuf_sysfs_stats.h>
+ 
+ #include "meminfo_private.h"
+ 
++namespace {
++// Galaxy S4 (kernel 3.4) has no eBPF: the gpuMem map can't be valid, and
++// BpfMapRO aborts on mismatch, which took down system_server via
++// ActivityManagerService.dumpApplicationMemoryUsage -> getGpuTotalUsageKb.
++bool S4LegacyKernelNoBpf() {
++    static const bool legacy = android::base::GetBoolProperty("ro.s4.legacy_kernel", false);
++    return legacy;
++}
++}  // namespace
++
+ namespace android {
+ namespace meminfo {
+ 
+@@ -382,6 +393,7 @@ bool ReadDmabufHeapTotalExportedKb(uint64_t* size, const std::string& dma_heap_r
+ 
+ bool ReadPerProcessGpuMem([[maybe_unused]] std::unordered_map<uint32_t, uint64_t>* out) {
+ #if defined(__ANDROID__) && !defined(__ANDROID_APEX__) && !defined(__ANDROID_VNDK__)
++    if (S4LegacyKernelNoBpf()) return false;
+     static constexpr const char kBpfGpuMemTotalMap[] = "/sys/fs/bpf/map_gpuMem_gpu_mem_total_map";
+ 
+     // Use the read-only wrapper BpfMapRO to properly retrieve the read-only map.
+@@ -431,6 +443,10 @@ bool ReadPerProcessGpuMem([[maybe_unused]] std::unordered_map<uint32_t, uint64_t
+ bool ReadProcessGpuUsageKb([[maybe_unused]] uint32_t pid, [[maybe_unused]] uint32_t gpu_id,
+                            uint64_t* size) {
+ #if defined(__ANDROID__) && !defined(__ANDROID_APEX__) && !defined(__ANDROID_VNDK__)
++    if (S4LegacyKernelNoBpf()) {
++        if (size) *size = 0;
++        return false;
++    }
+     static constexpr const char kBpfGpuMemTotalMap[] = "/sys/fs/bpf/map_gpuMem_gpu_mem_total_map";
+ 
+     uint64_t gpu_mem;

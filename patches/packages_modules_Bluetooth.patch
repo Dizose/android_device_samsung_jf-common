@@ -1,0 +1,20 @@
+diff --git a/system/stack/btu/main_thread.cc b/system/stack/btu/main_thread.cc
+index b24041a019..3fdc3f0d09 100644
+--- a/system/stack/btu/main_thread.cc
++++ b/system/stack/btu/main_thread.cc
+@@ -68,11 +68,10 @@ void main_thread_start_up() {
+     log::fatal("unable to start btu message loop thread.");
+   }
+   if (!main_thread.EnableRealTimeScheduling()) {
+-#if defined(__ANDROID__)
+-    log::fatal("unable to enable real time scheduling");
+-#else
+-    log::error("unable to enable real time scheduling");
+-#endif
++    // SCHED_FIFO is an optimization. Some legacy Android kernels do not grant
++    // the Bluetooth app permission to use realtime scheduling; continue with
++    // the normal scheduler instead of aborting the Bluetooth process.
++    log::warn("unable to enable real time scheduling; continuing with normal priority");
+   }
+ }
+ 

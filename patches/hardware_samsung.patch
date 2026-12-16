@@ -1,0 +1,12 @@
+diff --git a/teegris/Android.bp b/teegris/Android.bp
+index d6e16c6..4c1dd2c 100644
+--- a/teegris/Android.bp
++++ b/teegris/Android.bp
+@@ -22,6 +22,7 @@ prebuilt_etc {
+ 
+ cc_library_headers {
+     name: "libteecl_headers",
++    vendor_available: true,
+     export_include_dirs: ["."],
+ }
+ 

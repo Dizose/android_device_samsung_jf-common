@@ -1,0 +1,21 @@
+diff --git a/BoardConfigQcom.mk b/BoardConfigQcom.mk
+index bea6391..35c02fe 100644
+--- a/BoardConfigQcom.mk
++++ b/BoardConfigQcom.mk
+@@ -387,6 +387,7 @@ TARGET_KERNEL_ADDITIONAL_FLAGS += TARGET_BOARD_PLATFORM=$(TARGET_BOARD_PLATFORM)
+ 
+ # Allow a device to opt-out hardset of PRODUCT_SOONG_NAMESPACES
+ QCOM_SOONG_NAMESPACE ?= hardware/qcom-caf/$(QCOM_HARDWARE_VARIANT)
++QCOM_DISPLAY_SOONG_NAMESPACE ?= $(QCOM_SOONG_NAMESPACE)/display
+ PRODUCT_SOONG_NAMESPACES += $(QCOM_SOONG_NAMESPACE)
+ 
+ # Add bootctrl to PRODUCT_SOONG_NAMESPACES
+@@ -404,7 +405,7 @@ ifneq ($(filter $(QSSI_SUPPORTED_PLATFORMS),$(TARGET_BOARD_PLATFORM)),)
+     endif
+     $(call soong_config_set,qtidisplay,headers_namespace,vendor/qcom/opensource/commonsys-intf/display)
+ else
+-    $(call soong_config_set,qtidisplay,headers_namespace,$(QCOM_SOONG_NAMESPACE)/display)
++    $(call soong_config_set,qtidisplay,headers_namespace,$(QCOM_DISPLAY_SOONG_NAMESPACE))
+ endif
+ 
+ # Add data-ipa-cfg-mgr to PRODUCT_SOONG_NAMESPACES if needed

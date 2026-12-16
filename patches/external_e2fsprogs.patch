@@ -1,0 +1,15 @@
+diff --git a/resize/Android.bp b/resize/Android.bp
+index b7ae2fc3..6c0f2b2e 100644
+--- a/resize/Android.bp
++++ b/resize/Android.bp
+@@ -70,3 +70,10 @@ cc_binary {
+     defaults: ["resize2fs-defaults"],
+     static_libs: resize2fs_libs,
+ }
++
++cc_binary {
++    name: "resize2fs_static",
++    defaults: ["resize2fs-defaults"],
++    static_executable: true,
++    static_libs: resize2fs_libs,
++}

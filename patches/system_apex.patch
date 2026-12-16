@@ -1,0 +1,20 @@
+diff --git a/apexd/apexd.cpp b/apexd/apexd.cpp
+index 3a877ac2..24c4c627 100644
+--- a/apexd/apexd.cpp
++++ b/apexd/apexd.cpp
+@@ -229,9 +229,12 @@ std::unique_ptr<DmTable> CreateVerityTable(const ApexVerityData& verity_data,
+       hash_start_block, verity_data.hash_algorithm, verity_data.root_digest,
+       verity_data.salt);
+ 
+-  target->IgnoreZeroBlocks();
+-  if (restart_on_corruption) {
+-    target->SetVerityMode(kDmVerityRestartOnCorruption);
++  // The jfltexx Linux 3.4 dm-verity target accepts only the legacy 10 arguments.
++  if (!GetBoolProperty("ro.apexd.legacy_verity_args", false)) {
++    target->IgnoreZeroBlocks();
++    if (restart_on_corruption) {
++      target->SetVerityMode(kDmVerityRestartOnCorruption);
++    }
+   }
+   table->AddTarget(std::move(target));
+ 

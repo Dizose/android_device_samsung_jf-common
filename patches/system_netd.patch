@@ -1,0 +1,411 @@
+diff --git a/server/Controllers.cpp b/server/Controllers.cpp
+index 48d0c509..4132f6c0 100644
+--- a/server/Controllers.cpp
++++ b/server/Controllers.cpp
+@@ -15,10 +15,15 @@
+  */
+ 
+ #include <cinttypes>
++#include <fcntl.h>
++#include <stdio.h>
++#include <time.h>
++#include <unistd.h>
+ #include <regex>
+ #include <set>
+ #include <string>
+ 
++#include <android-base/properties.h>
+ #include <android-base/stringprintf.h>
+ #include <android-base/strings.h>
+ #include <netdutils/Stopwatch.h>
+@@ -50,6 +55,17 @@ netdutils::Log gUnsolicitedLog("netdUnsolicited");
+ 
+ namespace {
+ 
++void logNetdStage(const char* message) {
++    constexpr char kPath[] = "/data/local/tmp/s4-netd-stage.log";
++    const int fd = open(kPath, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644);
++    if (fd < 0) return;
++    struct timespec ts = {};
++    clock_gettime(CLOCK_MONOTONIC, &ts);
++    dprintf(fd, "[%lld.%06ld] %s\n",
++            static_cast<long long>(ts.tv_sec), ts.tv_nsec / 1000, message);
++    close(fd);
++}
++
+ static constexpr char CONNMARK_MANGLE_INPUT[] = "connmark_mangle_INPUT";
+ static constexpr char CONNMARK_MANGLE_OUTPUT[] = "connmark_mangle_OUTPUT";
+ 
+@@ -232,19 +248,32 @@ void Controllers::initChildChains() {
+      */
+ 
+     // Create chains for child modules.
++    logNetdStage("iptables child chains: filter INPUT begin");
+     createChildChains(V4V6, "filter", "INPUT", FILTER_INPUT, true);
++    logNetdStage("iptables child chains: filter INPUT done");
+     createChildChains(V4V6, "filter", "FORWARD", FILTER_FORWARD, true);
++    logNetdStage("iptables child chains: filter FORWARD done");
+     createChildChains(V4V6, "raw", "PREROUTING", RAW_PREROUTING, true);
++    logNetdStage("iptables child chains: raw PREROUTING done");
+     createChildChains(V4V6, "mangle", "FORWARD", MANGLE_FORWARD, true);
++    logNetdStage("iptables child chains: mangle FORWARD done");
+     createChildChains(V4V6, "mangle", "INPUT", MANGLE_INPUT, true);
++    logNetdStage("iptables child chains: mangle INPUT done");
+     createChildChains(V4V6, "mangle", "OUTPUT", MANGLE_OUTPUT, true);
++    logNetdStage("iptables child chains: mangle OUTPUT done");
+     createChildChains(V4, "nat", "PREROUTING", NAT_PREROUTING, true);
++    logNetdStage("iptables child chains: nat PREROUTING done");
+     createChildChains(V4, "nat", "POSTROUTING", NAT_POSTROUTING, true);
++    logNetdStage("iptables child chains: nat POSTROUTING done");
+ 
+     createChildChains(V4, "filter", "OUTPUT", FILTER_OUTPUT, false);
++    logNetdStage("iptables child chains: ipv4 filter OUTPUT done");
+     createChildChains(V6, "filter", "OUTPUT", FILTER_OUTPUT, false);
++    logNetdStage("iptables child chains: ipv6 filter OUTPUT done");
+     createChildChains(V4, "mangle", "POSTROUTING", MANGLE_POSTROUTING, false);
++    logNetdStage("iptables child chains: ipv4 mangle POSTROUTING done");
+     createChildChains(V6, "mangle", "POSTROUTING", MANGLE_POSTROUTING, false);
++    logNetdStage("iptables child chains: ipv6 mangle POSTROUTING done");
+ }
+ 
+ static void setupConnmarkIptablesHooks() {
+@@ -273,74 +302,117 @@ static void setupConnmarkIptablesHooks() {
+ 
+ void Controllers::initIptablesRules() {
+     Stopwatch s;
++    logNetdStage("iptables setup: child chains begin");
+     initChildChains();
++    logNetdStage("iptables setup: child chains complete");
+     gLog.info("Creating child chains: %" PRId64 "us", s.getTimeAndResetUs());
+ 
+     // Let each module setup their child chains
++    logNetdStage("iptables setup: OEM hooks begin");
+     setupOemIptablesHook();
++    logNetdStage("iptables setup: OEM hooks complete");
+     gLog.info("Setting up OEM hooks: %" PRId64 "us", s.getTimeAndResetUs());
+ 
+     /* When enabled, DROPs all packets except those matching rules. */
++    logNetdStage("iptables setup: firewall begin");
+     firewallCtrl.setupIptablesHooks();
++    logNetdStage("iptables setup: firewall complete");
+     gLog.info("Setting up FirewallController hooks: %" PRId64 "us", s.getTimeAndResetUs());
+ 
+     /* Does DROPs in FORWARD by default */
++    logNetdStage("iptables setup: tether begin");
+     tetherCtrl.setupIptablesHooks();
++    logNetdStage("iptables setup: tether complete");
+     gLog.info("Setting up TetherController hooks: %" PRId64 "us", s.getTimeAndResetUs());
+ 
+     /*
+      * Does REJECT in INPUT, OUTPUT. Does counting also.
+      * No DROP/REJECT allowed later in netfilter-flow hook order.
+      */
++    logNetdStage("iptables setup: bandwidth hooks begin");
+     bandwidthCtrl.setupIptablesHooks();
++    logNetdStage("iptables setup: bandwidth hooks complete");
+     gLog.info("Setting up BandwidthController hooks: %" PRId64 "us", s.getTimeAndResetUs());
+ 
+     /*
+      * Counts in nat: PREROUTING, POSTROUTING.
+      * No DROP/REJECT allowed later in netfilter-flow hook order.
+      */
++    logNetdStage("iptables setup: idletimer begin");
+     idletimerCtrl.setupIptablesHooks();
++    logNetdStage("iptables setup: idletimer complete");
+     gLog.info("Setting up IdletimerController hooks: %" PRId64 "us", s.getTimeAndResetUs());
+ 
+     /*
+      * Add rules for detecting IPv6/IPv4 TCP/UDP connections with TLS/DTLS header
+      */
++    logNetdStage("iptables setup: strict begin");
+     strictCtrl.setupIptablesHooks();
++    logNetdStage("iptables setup: strict complete");
+     gLog.info("Setting up StrictController hooks: %" PRId64 "us", s.getTimeAndResetUs());
+ 
+     /*
+      * Add rules for storing netid in connmark.
+      */
++    logNetdStage("iptables setup: connmark begin");
+     setupConnmarkIptablesHooks();
++    logNetdStage("iptables setup: connmark complete");
+     gLog.info("Setting up connmark hooks: %" PRId64 "us", s.getTimeAndResetUs());
+ }
+ 
+ void Controllers::init() {
++    logNetdStage("Controllers::init: iptables rules begin");
+     initIptablesRules();
++    logNetdStage("Controllers::init: iptables rules complete");
+     Stopwatch s;
+ 
++    logNetdStage("Controllers::init: bandwidth enable begin");
+     if (int ret = bandwidthCtrl.enableBandwidthControl()) {
+-        gLog.error("Failed to initialize BandwidthController (%s)", strerror(-ret));
+-        // A failure to init almost definitely means that iptables failed to load
+-        // our static ruleset, which then basically means network accounting will not work.
+-        // As such simply exit netd.  This may crash loop the system, but by failing
+-        // to bootup we will trigger rollback and thus this offers us protection against
+-        // a mainline update breaking things.
+-        exit(1);
++        if (android::base::GetBoolProperty("ro.boot.s4_bootdiag", false)) {
++            const std::string message = StringPrintf(
++                    "WARN: skipping BandwidthController ret=%d (%s) for S4 diagnostic boot",
++                    ret, strerror(-ret));
++            logNetdStage(message.c_str());
++            fprintf(stderr, "%s\n", message.c_str());
++            fflush(stderr);
++        } else {
++            const std::string message = StringPrintf("FATAL: BandwidthController ret=%d (%s)", ret,
++                                                      strerror(-ret));
++            logNetdStage(message.c_str());
++            fprintf(stderr, "%s\n", message.c_str());
++            fflush(stderr);
++            gLog.error("Failed to initialize BandwidthController (%s)", strerror(-ret));
++            // Preserve AOSP rollback behavior outside the S4 diagnostic boot.
++            exit(1);
++        }
+     }
+-    gLog.info("Enabling bandwidth control: %" PRId64 "us", s.getTimeAndResetUs());
++    logNetdStage("Controllers::init: bandwidth setup passed or skipped");
++    gLog.info("Bandwidth control setup completed: %" PRId64 "us", s.getTimeAndResetUs());
+ 
++    logNetdStage("Controllers::init: RouteController begin");
+     if (int ret = RouteController::Init(NetworkController::LOCAL_NET_ID)) {
++        const std::string message = StringPrintf("FATAL: RouteController ret=%d (%s)", ret,
++                                                  strerror(-ret));
++        logNetdStage(message.c_str());
++        fprintf(stderr, "%s\n", message.c_str());
++        fflush(stderr);
+         gLog.error("Failed to initialize RouteController (%s)", strerror(-ret));
+         exit(2);
+     }
++    logNetdStage("Controllers::init: RouteController complete");
+     gLog.info("Initializing RouteController: %" PRId64 "us", s.getTimeAndResetUs());
+ 
++    logNetdStage("Controllers::init: XfrmController begin");
+     netdutils::Status xStatus = XfrmController::Init();
+     if (!isOk(xStatus)) {
++        const std::string message = "FATAL: XfrmController " + netdutils::toString(xStatus);
++        logNetdStage(message.c_str());
++        fprintf(stderr, "%s\n", message.c_str());
++        fflush(stderr);
+         gLog.error("Failed to initialize XfrmController (%s)", netdutils::toString(xStatus).c_str());
+         exit(3);
+     };
++    logNetdStage("Controllers::init: XfrmController complete");
+     gLog.info("Initializing XfrmController: %" PRId64 "us", s.getTimeAndResetUs());
+ }
+ 
+diff --git a/server/IptablesRestoreController.cpp b/server/IptablesRestoreController.cpp
+index 49b48d3a..6573dd4c 100644
+--- a/server/IptablesRestoreController.cpp
++++ b/server/IptablesRestoreController.cpp
+@@ -245,6 +245,10 @@ void IptablesRestoreController::maybeLogStderr(const std::unique_ptr<IptablesPro
+         return;
+     }
+ 
++    fprintf(stderr, "S4_IPTABLES_ERROR (%s):\n%s\nCOMMAND:\n%s\n",
++            process->type == IptablesRestoreController::IPTABLES_PROCESS ? "iptables" : "ip6tables",
++            process->errBuf.c_str(), command.c_str());
++    fflush(stderr);
+     ALOGE("iptables error:");
+     ALOGE("------- COMMAND -------");
+     ALOGE("%s", command.c_str());
+@@ -264,6 +268,8 @@ bool IptablesRestoreController::drainAndWaitForAck(const std::unique_ptr<Iptable
+         int numEvents = TEMP_FAILURE_RETRY(
+             poll(process->pollFds, ARRAY_SIZE(process->pollFds), POLL_TIMEOUT_MS));
+         if (numEvents == -1) {
++            fprintf(stderr, "S4_IPTABLES_FATAL: poll failed: %s\n", strerror(errno));
++            fflush(stderr);
+             ALOGE("Poll failed: %s", strerror(errno));
+             return false;
+         }
+@@ -320,6 +326,9 @@ bool IptablesRestoreController::drainAndWaitForAck(const std::unique_ptr<Iptable
+     }
+ 
+     if (!receivedAck && !process->processTerminated) {
++        fprintf(stderr, "S4_IPTABLES_FATAL: timed out waiting for response from process %d\n",
++                process->pid);
++        fflush(stderr);
+         ALOGE("Timed out waiting for response from iptables process %d", process->pid);
+         // Kill the process so that if it eventually recovers, we don't misinterpret the ping
+         // response (or any output) of the command we just sent as coming from future commands.
+diff --git a/server/main.cpp b/server/main.cpp
+index d27fd76a..67eb578b 100644
+--- a/server/main.cpp
++++ b/server/main.cpp
+@@ -24,6 +24,8 @@
+ #include <sys/stat.h>
+ #include <sys/types.h>
+ #include <sys/wait.h>
++#include <time.h>
++#include <unistd.h>
+ #include <chrono>
+ #include <cinttypes>
+ #include <mutex>
+@@ -77,6 +79,24 @@ std::mutex android::net::gBigNetdLock;
+ 
+ namespace {
+ 
++void logNetdStage(const char* message) {
++    constexpr char kPath[] = "/data/local/tmp/s4-netd-stage.log";
++    const int fd = open(kPath, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644);
++    if (fd < 0) return;
++    struct timespec ts = {};
++    clock_gettime(CLOCK_MONOTONIC, &ts);
++    const int size = dprintf(fd, "[%lld.%06ld] %s\n",
++                             static_cast<long long>(ts.tv_sec), ts.tv_nsec / 1000, message);
++    if (size > 0) fsync(fd);
++    close(fd);
++}
++
++void logNetdFailure(const char* message) {
++    logNetdStage(message);
++    fprintf(stderr, "S4_NETD_FATAL: %s\n", message);
++    fflush(stderr);
++}
++
+ void getNetworkContextCallback(uint32_t netId, uint32_t uid, android_net_context* netcontext) {
+     gCtls->netCtrl.getNetworkContext(netId, uid, netcontext);
+ }
+@@ -122,6 +142,7 @@ bool initDnsResolver() {
+ 
+ int main() {
+     Stopwatch s;
++    logNetdStage("main entered");
+     gLog.info("netd starting");
+ 
+     android::net::process::removePidFile(PID_FILE_PATH);
+@@ -136,43 +157,56 @@ int main() {
+ 
+     std::string cg2_path;
+     if (!CgroupGetControllerPath(CGROUPV2_HIERARCHY_NAME, &cg2_path)) {
+-        ALOGE("Failed to find cgroup v2 root %s", strerror(errno));
+-        exit(1);
++        // Legacy devices such as jfltexx use cgroup v1 and do not have eBPF
++        // support. Keep the network daemon alive without traffic accounting.
++        ALOGW("No cgroup v2 root (%s); disabling netd BPF for legacy kernel", strerror(errno));
++        cg2_path.clear();
+     }
+ 
+     if (libnetd_updatable_init(cg2_path.c_str())) {
+         ALOGE("libnetd_updatable_init failed");
++        logNetdFailure("libnetd_updatable_init failed");
+         exit(1);
+     }
++    logNetdStage("libnetd_updatable_init succeeded");
+     gLog.info("libnetd_updatable_init success");
+ 
+     NetlinkManager *nm = NetlinkManager::Instance();
+     if (nm == nullptr) {
+         ALOGE("Unable to create NetlinkManager");
++        logNetdFailure("Unable to create NetlinkManager");
+         exit(1);
+     };
++    logNetdStage("NetlinkManager created");
+     gLog.info("NetlinkManager instanced");
+ 
+     gCtls = new android::net::Controllers();
+     gCtls->init();
++    logNetdStage("Controllers initialized");
+ 
+     if (nm->start()) {
+         ALOGE("Unable to start NetlinkManager (%s)", strerror(errno));
++        logNetdFailure("Unable to start NetlinkManager");
+         exit(1);
+     }
+ 
++    logNetdStage("NetlinkManager started");
+     std::unique_ptr<NFLogListener> logListener;
+     {
+         auto result = makeNFLogListener();
+         if (!isOk(result)) {
+-            ALOGE("Unable to create NFLogListener: %s", toString(result).c_str());
+-            exit(1);
+-        }
+-        logListener = std::move(result.value());
+-        auto status = gCtls->wakeupCtrl.init(logListener.get());
+-        if (!isOk(status)) {
+-            gLog.error("Unable to init WakeupController: %s", toString(status).c_str());
+-            // We can still continue without wakeup packet logging.
++            const auto message = toString(result);
++            ALOGW("Unable to create NFLogListener; continuing without wakeup packet logging: %s",
++                  message.c_str());
++            fprintf(stderr, "S4_NETD_WARN: NFLogListener unavailable: %s\n", message.c_str());
++            fflush(stderr);
++        } else {
++            logListener = std::move(result.value());
++            auto status = gCtls->wakeupCtrl.init(logListener.get());
++            if (!isOk(status)) {
++                gLog.error("Unable to init WakeupController: %s", toString(status).c_str());
++                // We can still continue without wakeup packet logging.
++            }
+         }
+     }
+ 
+@@ -184,27 +218,35 @@ int main() {
+     // Note that only call initDnsResolver after gCtls initializing.
+     if (!initDnsResolver()) {
+         ALOGE("Unable to init resolver");
++        logNetdFailure("Unable to init resolver");
+         exit(1);
+     }
+ 
++    logNetdStage("DNS resolver initialized");
+     FwmarkServer fwmarkServer(&gCtls->netCtrl, &gCtls->eventReporter);
+     if (fwmarkServer.startListener()) {
+         ALOGE("Unable to start FwmarkServer (%s)", strerror(errno));
++        logNetdFailure("Unable to start FwmarkServer");
+         exit(1);
+     }
+ 
++    logNetdStage("FwmarkServer started");
+     Stopwatch subTime;
+     status_t ret;
+     if ((ret = NetdNativeService::start()) != android::OK) {
+         ALOGE("Unable to start NetdNativeService: %d", ret);
++        logNetdFailure("Unable to start NetdNativeService");
+         exit(1);
+     }
++    logNetdStage("NetdNativeService started");
+     gLog.info("Registering NetdNativeService: %" PRId64 "us", subTime.getTimeAndResetUs());
+ 
+     if ((ret = MDnsService::start()) != android::OK) {
+         ALOGE("Unable to start MDnsService: %d", ret);
++        logNetdFailure("Unable to start MDnsService");
+         exit(1);
+     }
++    logNetdStage("MDnsService started");
+     gLog.info("Registering MDnsService: %" PRId64 "us", subTime.getTimeAndResetUs());
+ 
+     android::net::process::ScopedPidFile pidFile(PID_FILE_PATH);
+diff --git a/server/netd.rc b/server/netd.rc
+index d564c0e2..3b818c26 100644
+--- a/server/netd.rc
++++ b/server/netd.rc
+@@ -1,5 +1,6 @@
+ service netd /system/bin/netd
+     class main
++    stdio_to_kmsg
+     capabilities CHOWN DAC_OVERRIDE DAC_READ_SEARCH FOWNER IPC_LOCK KILL NET_ADMIN NET_BIND_SERVICE NET_RAW SETUID SETGID
+     user root
+     group root net_admin
+@@ -8,13 +9,17 @@ service netd /system/bin/netd
+     socket dnsproxyd stream 0660 root inet
+     socket mdns stream 0660 root system
+     socket fwmarkd stream 0660 root inet
+-    onrestart restart zygote
+-    onrestart restart zygote_secondary
++    # Let the UI keep starting on the S4 while its legacy networking is diagnosed.
++    onrestart trigger netd-restarted-${ro.boot.s4_bootdiag:-0}
+     # b/121354779: netd itself is not updatable, but on startup it dlopen()s the resolver library
+     # from the DNS resolver APEX. Mark it as updatable so init won't start it until all APEX
+     # packages are ready.
+     updatable
+ 
++on netd-restarted-0
++    restart zygote
++    restart zygote_secondary
++
+ # Moved from external/android-clat/vendor-464xlat.rc. Since
+ # clatd is modularized and shipped in apex, migrate the
+ # clat vendor property to netd.

@@ -1,0 +1,14 @@
+diff --git a/ir/1.0/default/android.hardware.ir@1.0-service.rc b/ir/1.0/default/android.hardware.ir@1.0-service.rc
+index b2f1f7d38..03010d1f4 100644
+--- a/ir/1.0/default/android.hardware.ir@1.0-service.rc
++++ b/ir/1.0/default/android.hardware.ir@1.0-service.rc
+@@ -1,5 +1,9 @@
+ service vendor.ir-hal-1-0 /vendor/bin/hw/android.hardware.ir@1.0-service
+     interface android.hardware.ir@1.0::IConsumerIr default
+     class hal
++    disabled
+     user system
+     group system
++
++on property:ro.boot.s4_bootdiag=0
++    start vendor.ir-hal-1-0

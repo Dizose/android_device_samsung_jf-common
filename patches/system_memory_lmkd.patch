@@ -1,0 +1,31 @@
+diff --git a/lmkd.cpp b/lmkd.cpp
+index b2cc335..1fd7aed 100644
+--- a/lmkd.cpp
++++ b/lmkd.cpp
+@@ -1586,8 +1586,9 @@ static void ctrl_command_handler(int dsock_idx) {
+     case LMK_START_MONITORING:
+         if (nargs != 0)
+             goto wronglen;
+-        // Registration is needed only if it was skipped earlier.
+-        if (monitors_initialized)
++        // In-kernel LMK does not use userspace pressure monitors. Register them
++        // only for userspace LMK when registration was skipped earlier.
++        if (use_inkernel_interface || monitors_initialized)
+             return;
+         if (!property_get_bool("sys.boot_completed", false)) {
+             ALOGE("LMK_START_MONITORING cannot be handled before boot completed");
+@@ -3506,6 +3507,14 @@ static bool init_memevent_listener_monitoring() {
+ 
+     if (memevent_listener) return true;
+ 
++    // Legacy jflte kernels do not support the BPF loader, so bpf.progs_loaded is
++    // never set. Do not block LMKD's control socket waiting for an event source
++    // that cannot exist; use the existing vmstats fallback instead.
++    if (property_get_bool("ro.s4.legacy_kernel", false)) {
++        ALOGI("Skipping BPF memevents on legacy kernel; using vmstats fallback");
++        return false;
++    }
++
+     // Make sure bpf programs are loaded, else we'll wait until they are loaded
+     android::bpf::waitForProgsLoaded();
+     memevent_listener = std::make_unique<android::bpf::memevents::MemEventListener>(

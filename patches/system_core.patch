@@ -1,0 +1,237 @@
+diff --git a/debuggerd/tombstoned/tombstoned.cpp b/debuggerd/tombstoned/tombstoned.cpp
+index 1c7cfef51..184b2341f 100644
+--- a/debuggerd/tombstoned/tombstoned.cpp
++++ b/debuggerd/tombstoned/tombstoned.cpp
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include <errno.h>
+ #include <fcntl.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -23,6 +24,7 @@
+ 
+ #include <array>
+ #include <deque>
++#include <memory>
+ #include <string>
+ #include <unordered_map>
+ #include <utility>
+@@ -54,8 +56,21 @@ using android::base::unique_fd;
+ 
+ static InterceptManager* intercept_manager;
+ 
++// A named fallback must stay linked until the completed dump is published.
++// Keeping cleanup state separately preserves its ownership when artifacts move.
++struct NamedCrashArtifact {
++  NamedCrashArtifact(int directory_fd, std::string file_name)
++      : dir_fd(directory_fd), name(std::move(file_name)) {}
++  ~NamedCrashArtifact() {
++    if (!name.empty()) unlinkat(dir_fd, name.c_str(), 0);
++  }
++  int dir_fd;
++  std::string name;
++};
++
+ struct CrashArtifact {
+   unique_fd fd;
++  std::unique_ptr<NamedCrashArtifact> named_file;
+ 
+   static CrashArtifact devnull() {
+     CrashArtifact result;
+@@ -140,6 +155,24 @@ class CrashQueue {
+     CrashArtifact result;
+ 
+     result.fd.reset(openat(dir_fd_, ".", O_WRONLY | O_APPEND | O_TMPFILE | O_CLOEXEC, 0660));
++    if (result.fd == -1 && (errno == EOPNOTSUPP || errno == EINVAL || errno == EISDIR)) {
++      // Pre-O_TMPFILE kernels (including ARM 3.4) can return EISDIR.
++      // The private name ends in .tmp so framework observers ignore incomplete dumps.
++      std::string temporary_path = dir_path_ + "/." + file_name_prefix_ + "XXXXXX.tmp";
++      result.fd.reset(mkostemps(temporary_path.data(), 4, O_CLOEXEC | O_APPEND));
++      if (result.fd != -1) {
++        result.named_file = std::make_unique<NamedCrashArtifact>(
++            dir_fd_, temporary_path.substr(temporary_path.rfind('/') + 1));
++        // mkostemps starts at 0600; preserve stock group-system access for ANR traces.
++        // main() uses umask(0117), so the normal O_TMPFILE mode is exactly 0660.
++        if (fchmod(result.fd.get(), 0660) != 0) {
++          const int saved_errno = errno;
++          result.named_file.reset();
++          result.fd.reset();
++          errno = saved_errno;
++        }
++      }
++    }
+     if (result.fd == -1) {
+       PLOG(FATAL) << "failed to create temporary tombstone in " << dir_path_;
+     }
+@@ -399,7 +432,18 @@ static void crash_request_cb(evutil_socket_t sockfd, short ev, void* arg) {
+   }
+ }
+ 
+-static bool rename_tombstone_fd(borrowed_fd fd, borrowed_fd dirfd, const std::string& path) {
++static bool rename_tombstone_fd(CrashArtifact& artifact, borrowed_fd dirfd,
++                                const std::string& path) {
++  if (artifact.named_file) {
++    if (renameat(artifact.named_file->dir_fd, artifact.named_file->name.c_str(),
++                 dirfd.get(), path.c_str()) != 0) {
++      PLOG(ERROR) << "failed to rename temporary tombstone at " << path;
++      return false;
++    }
++    artifact.named_file->name.clear();
++    return true;
++  }
++  borrowed_fd fd = artifact.fd;
+   // Always try to unlink the tombstone file.
+   // linkat doesn't let us replace a file, so we need to unlink before linking
+   // our results onto disk, and if we fail for some reason, we should delete
+@@ -451,11 +495,11 @@ static void crash_completed(borrowed_fd sockfd, std::unique_ptr<Crash> crash) {
+     if (!paths.proto) {
+       LOG(ERROR) << "missing path for proto tombstone";
+     } else {
+-      rename_tombstone_fd(crash->output.proto->fd, queue->dir_fd(), *paths.proto);
++      rename_tombstone_fd(*crash->output.proto, queue->dir_fd(), *paths.proto);
+     }
+   }
+ 
+-  if (rename_tombstone_fd(crash->output.text.fd, queue->dir_fd(), paths.text)) {
++  if (rename_tombstone_fd(crash->output.text, queue->dir_fd(), paths.text)) {
+     if (crash->crash_type == kDebuggerdJavaBacktrace) {
+       LOG(ERROR) << "Traces for pid " << crash->crash_pid << " written to: " << paths.text;
+     } else {
+diff --git a/init/service.cpp b/init/service.cpp
+index dbae8a771..622850805 100644
+--- a/init/service.cpp
++++ b/init/service.cpp
+@@ -577,6 +577,14 @@ void Service::RunService(const std::vector<Descriptor>& descriptors,
+         }
+     }
+ 
++    // Zygote must not inherit kmsg: its forked children reject this descriptor.
++    if (GetBoolProperty("ro.boot.s4_bootdiag", false) && !RequiresConsole(proc_attr_) &&
++        (name_ == "surfaceflinger" || name_ == "netd" || name_ == "logcatd" ||
++         name_ == "adbd" || name_ == "vendor.audio-hal" ||
++         name_ == "vendor.thermal-engine" || name_ == "vendor.ir-hal-1-0")) {
++        proc_attr_.stdio_to_kmsg = true;
++    }
++
+     // As requested, set our gid, supplemental gids, uid, context, and
+     // priority. Aborts on failure.
+     SetProcessAttributesAndCaps(std::move(setsid_finished));
+diff --git a/init/sigchld_handler.cpp b/init/sigchld_handler.cpp
+index 0c123c734..3a9afe0ca 100644
+--- a/init/sigchld_handler.cpp
++++ b/init/sigchld_handler.cpp
+@@ -27,6 +27,7 @@
+ #include <android-base/chrono_utils.h>
+ #include <android-base/file.h>
+ #include <android-base/logging.h>
++#include <android-base/properties.h>
+ #include <android-base/scopeguard.h>
+ #include <android-base/stringprintf.h>
+ #include <procinfo/process.h>
+@@ -110,10 +111,15 @@ static pid_t ReapOneProcess() {
+         }
+     }
+ 
+-    if (siginfo.si_code == CLD_EXITED) {
+-        LOG(INFO) << name << " exited with status " << siginfo.si_status << wait_string;
++    const bool exited = siginfo.si_code == CLD_EXITED;
++    const auto result = exited ? StringPrintf(" exited with status %d", siginfo.si_status)
++                               : " received " + SignalName(siginfo.si_status);
++    if (service && (!exited || siginfo.si_status != 0) &&
++        android::base::GetBoolProperty("ro.boot.s4_bootdiag", false) &&
++        !android::base::GetBoolProperty("sys.boot_completed", false)) {
++        LOG(WARNING) << name << result << wait_string;
+     } else {
+-        LOG(INFO) << name << " received " << SignalName(siginfo.si_status) << wait_string;
++        LOG(INFO) << name << result << wait_string;
+     }
+ 
+     if (!service) {
+diff --git a/libprocessgroup/processgroup.cpp b/libprocessgroup/processgroup.cpp
+index cea22b7a6..0100b85eb 100644
+--- a/libprocessgroup/processgroup.cpp
++++ b/libprocessgroup/processgroup.cpp
+@@ -754,9 +754,26 @@ int createProcessGroup(uid_t uid, pid_t initialPid, bool memControl) {
+         }
+     }
+ 
+-    std::string cgroup;
+-    CgroupGetControllerPath(CGROUPV2_HIERARCHY_NAME, &cgroup);
+-    return createProcessGroupInternal(uid, initialPid, cgroup, true);
++    auto cgroup2 = CgroupMap::GetInstance().FindController(CGROUPV2_HIERARCHY_NAME);
++    if (cgroup2.HasValue()) {
++        const std::string cgroup_procs = std::string(cgroup2.path()) + "/cgroup.procs";
++        std::string mount_table;
++        const bool cgroup2_mounted =
++                android::base::ReadFileToString("/proc/mounts", &mount_table) &&
++                mount_table.find(std::string(" ") + cgroup2.path() + " cgroup2 ") !=
++                        std::string::npos;
++        if (cgroup2_mounted && access(cgroup_procs.c_str(), F_OK) == 0) {
++            return createProcessGroupInternal(uid, initialPid, cgroup2.path(), true);
++        }
++    }
++
++    auto cpu = CgroupMap::GetInstance().FindController("cpu");
++    if (cpu.HasValue() && cpu.IsUsable()) {
++        return createProcessGroupInternal(uid, initialPid, cpu.path(), false);
++    }
++
++    LOG(ERROR) << "No usable cgroup v2 or cpu v1 controller for process group";
++    return -ENODEV;
+ }
+ 
+ static bool SetProcessGroupValue(pid_t tid, const std::string& attr_name, int64_t value) {
+diff --git a/libprocessgroup/profiles/cgroups.json b/libprocessgroup/profiles/cgroups.json
+index e9345a531..dac3a531a 100644
+--- a/libprocessgroup/profiles/cgroups.json
++++ b/libprocessgroup/profiles/cgroups.json
+@@ -21,24 +21,5 @@
+       "UID": "system",
+       "GID": "system"
+     }
+-  ],
+-  "Cgroups2": {
+-    "Path": "/sys/fs/cgroup",
+-    "Mode": "0775",
+-    "UID": "system",
+-    "GID": "system",
+-    "Controllers": [
+-      {
+-        "Controller": "freezer",
+-        "Path": "."
+-      },
+-      {
+-        "Controller": "memory",
+-        "Path": ".",
+-        "NeedsActivation": true,
+-        "MaxActivationDepth": 3,
+-        "Optional": true
+-      }
+-    ]
+-  }
++  ]
+ }
+diff --git a/libprocessgroup/setup/cgroup_map_write.cpp b/libprocessgroup/setup/cgroup_map_write.cpp
+index 899b4e952..ed3224fd3 100644
+--- a/libprocessgroup/setup/cgroup_map_write.cpp
++++ b/libprocessgroup/setup/cgroup_map_write.cpp
+@@ -202,6 +202,17 @@ static bool MountV1CgroupController(const CgroupDescriptor& descriptor) {
+ 
+     if (mount("none", controller->path(), "cgroup", MS_NODEV | MS_NOEXEC | MS_NOSUID,
+               options.c_str())) {
++        int mount_errno = errno;
++        if (!strcmp(controller->name(), "cpuset") &&
++            (mount_errno == EINVAL || mount_errno == ENOENT)) {
++            options = "cpuset,noprefix";
++            if (mount("none", controller->path(), "cgroup", MS_NODEV | MS_NOEXEC | MS_NOSUID,
++                      options.c_str()) == 0) {
++                return true;
++            }
++            mount_errno = errno;
++        }
++        errno = mount_errno;
+         if (IsOptionalController(controller)) {
+             PLOG(INFO) << "Failed to mount optional controller " << controller->name();
+             return true;

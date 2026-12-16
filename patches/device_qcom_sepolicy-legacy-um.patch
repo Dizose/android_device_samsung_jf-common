@@ -1,0 +1,65 @@
+diff --git a/legacy/vendor/common/file_contexts b/legacy/vendor/common/file_contexts
+index f0b5e492..f9fb9ab1 100644
+--- a/legacy/vendor/common/file_contexts
++++ b/legacy/vendor/common/file_contexts
+@@ -277,16 +277,16 @@
+ /(vendor|system/vendor)/bin/hw/android\.hardware\.drm@1\.[2-4]-service-lazy.widevine    u:object_r:hal_drm_widevine_exec:s0
+ /(vendor|system/vendor)/bin/hw/android\.hardware\.drm-service\.widevine          u:object_r:hal_drm_widevine_exec:s0
+ /(vendor|system/vendor)/bin/hw/android\.hardware\.drm-service-lazy\.widevine  u:object_r:hal_drm_widevine_exec:s0
+-/(vendor|system/vendor)/bin/hw/android\.hardware\.gnss@.*-service-qti u:object_r:hal_gnss_qti_exec:s0
+-/(vendor|system/vendor)/bin/hw/vendor\.qti\.gnss@.*-service u:object_r:hal_gnss_qti_exec:s0
++/(vendor|system/vendor)/bin/hw/android\.hardware\.gnss@.*-service-qti u:object_r:vendor_hal_gnss_qti_exec:s0
++/(vendor|system/vendor)/bin/hw/vendor\.qti\.gnss@.*-service u:object_r:vendor_hal_gnss_qti_exec:s0
+ /(vendor|system/vendor)/bin/hw/android\.hardware\.bluetooth@1\.0-service-qti  u:object_r:hal_bluetooth_qti_exec:s0
+ /(vendor|system/vendor)/bin/hw/android\.hardware\.bluetooth@1\.0-service-qti-lazy  u:object_r:hal_bluetooth_qti_exec:s0
+ /(vendor|system/vendor)/bin/hw/android\.hardware\.boot-service\.qti           u:object_r:hal_bootctl_default_exec:s0
+ /(vendor|system/vendor)/bin/hw/android\.hardware\.health-service\.qti         u:object_r:hal_health_default_exec:s0
+ /(vendor|system/vendor)/bin/hw/android\.hardware\.thermal-service\.qti        u:object_r:hal_thermal_default_exec:s0
+ /(vendor|system/vendor)/bin/hw/vendor\.display\.color@1\.0-service            u:object_r:hal_display_color_default_exec:s0
+-/(vendor|system/vendor)/bin/hw/vendor\.qti\.hardware\.perf@1\.0-service       u:object_r:hal_perf_default_exec:s0
+-/(vendor|system/vendor)/bin/hw/vendor\.qti\.hardware\.perf@2\.[0-2]-service   u:object_r:hal_perf_default_exec:s0
++/(vendor|system/vendor)/bin/hw/vendor\.qti\.hardware\.perf@1\.0-service       u:object_r:vendor_hal_perf_default_exec:s0
++/(vendor|system/vendor)/bin/hw/vendor\.qti\.hardware\.perf@2\.[0-2]-service   u:object_r:vendor_hal_perf_default_exec:s0
+ /(vendor|system/vendor)/bin/ssgqmigd            u:object_r:ssgqmigd_exec:s0
+ /(vendor|system/vendor)/bin/hw/vendor\.qti\.hardware\.iop@1\.0-service        u:object_r:hal_iop_default_exec:s0
+ /(vendor|system/vendor)/bin/hw/vendor\.qti\.hardware\.iop@2\.0-service        u:object_r:hal_iop_default_exec:s0
+diff --git a/legacy/vendor/common/hal_gnss_qti.te b/legacy/vendor/common/hal_gnss_qti.te
+index 26864353..30fdfe0e 100644
+--- a/legacy/vendor/common/hal_gnss_qti.te
++++ b/legacy/vendor/common/hal_gnss_qti.te
+@@ -27,7 +27,7 @@
+ 
+ # hal_gnss_qti - binerized gnss hal
+ type hal_gnss_qti, domain;
+-type hal_gnss_qti_exec, exec_type, vendor_file_type, file_type;
++type vendor_hal_gnss_qti_exec, exec_type, vendor_file_type, file_type;
+ init_daemon_domain(hal_gnss_qti)
+ 
+ hal_server_domain(hal_gnss_qti, hal_gnss)
+diff --git a/legacy/vendor/common/hal_perf_default.te b/legacy/vendor/common/hal_perf_default.te
+index cfb95f22..2bf4ef79 100644
+--- a/legacy/vendor/common/hal_perf_default.te
++++ b/legacy/vendor/common/hal_perf_default.te
+@@ -28,7 +28,7 @@
+ type hal_perf_default, domain, mlstrustedsubject;
+ hal_server_domain_bypass(hal_perf_default, hal_perf)
+ 
+-type hal_perf_default_exec, exec_type, vendor_file_type, file_type;
++type vendor_hal_perf_default_exec, exec_type, vendor_file_type, file_type;
+ init_daemon_domain(hal_perf_default)
+ 
+ # Allow hwbinder call from hal client to server
+diff --git a/legacy/vendor/common/mediaserver.te b/legacy/vendor/common/mediaserver.te
+index f63f3c16..c44dec13 100644
+--- a/legacy/vendor/common/mediaserver.te
++++ b/legacy/vendor/common/mediaserver.te
+@@ -52,6 +52,9 @@ binder_call(mediaserver, poweroffhandler);
+ #This is required for thermal sysfs access
+ r_dir_file(mediaserver, sysfs_thermal);
+ 
++# Legacy QCOM policy references this optional service on jflte.
++type wfdservice, domain;
++
+ binder_call(mediaserver, wfdservice)
+ 
+ #allow mediaserver to access vendor_adsprpc_prop

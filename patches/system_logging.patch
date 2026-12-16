@@ -1,0 +1,17 @@
+diff --git a/logcat/logcatd.rc b/logcat/logcatd.rc
+index 7205ba43..626f93c1 100644
+--- a/logcat/logcatd.rc
++++ b/logcat/logcatd.rc
+@@ -34,6 +34,12 @@ on property:logd.logpersistd.enable=true && property:logd.logpersistd=logcatd
+     mkdir /data/misc/logd 0750 logd log
+     start logcatd
+ 
++# Capture a bounded Android log on jfltexx diagnostic boots, even without USB.
++on property:logd.logpersistd.enable=true && property:ro.boot.s4_bootdiag=1
++    setprop logd.logpersistd.rotate_kbytes 256
++    setprop logd.logpersistd.size 4
++    setprop logd.logpersistd logcatd
++
+ # stop logcatd service and clear data
+ on property:logd.logpersistd.enable=true && property:logd.logpersistd=clear
+     setprop persist.logd.logpersistd ""

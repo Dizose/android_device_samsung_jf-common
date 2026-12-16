@@ -1,0 +1,35 @@
+diff --git a/libartbase/base/memfd.cc b/libartbase/base/memfd.cc
+index f965a08780..e1eb993d27 100644
+--- a/libartbase/base/memfd.cc
++++ b/libartbase/base/memfd.cc
+@@ -27,6 +27,9 @@
+ #endif
+ 
+ #include <android-base/logging.h>
++#if defined(__ANDROID__)
++#include <android-base/properties.h>
++#endif
+ #include <android-base/unique_fd.h>
+ 
+ #include "macros.h"
+@@ -44,8 +47,18 @@ int memfd_create(const char* name, unsigned int flags) {
+   int major, minor;
+   if (uname(&uts) != 0 ||
+       strcmp(uts.sysname, "Linux") != 0 ||
+-      sscanf(uts.release, "%d.%d", &major, &minor) != 2 ||
+-      (major < kRequiredMajor || (major == kRequiredMajor && minor < kRequiredMinor))) {
++      sscanf(uts.release, "%d.%d", &major, &minor) != 2) {
++    errno = ENOSYS;
++    return -1;
++  }
++
++  if (major < kRequiredMajor || (major == kRequiredMajor && minor < kRequiredMinor)) {
++#if defined(__ANDROID__)
++    // This boot image uses an older kernel with the ARM memfd syscall backported.
++    if (android::base::GetBoolProperty("ro.boot.jf_memfd_backport", false)) {
++      return syscall(__NR_memfd_create, name, flags);
++    }
++#endif
+     errno = ENOSYS;
+     return -1;
+   }

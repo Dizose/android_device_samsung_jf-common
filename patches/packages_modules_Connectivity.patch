@@ -1,0 +1,598 @@
+diff --git a/bpf/loader/netbpfload.35rc b/bpf/loader/netbpfload.35rc
+index a23bd60e10..dccc2cb1e1 100644
+--- a/bpf/loader/netbpfload.35rc
++++ b/bpf/loader/netbpfload.35rc
+@@ -65,5 +65,5 @@ service bpfloader /apex/com.android.tethering/bin/netbpfload
+     #    'cannot prove return value is 0 or 1' or 'unsupported / unknown operation / helper',
+     #    'invalid bpf_context access', etc.
+     #
+-    reboot_on_failure reboot,bpfloader-failed
++# Disabled on legacy jfltexx kernel to permit boot diagnostics.
+     override
+diff --git a/bpf/netd/NetdUpdatable.cpp b/bpf/netd/NetdUpdatable.cpp
+index 3b15916398..e3db6873ab 100644
+--- a/bpf/netd/NetdUpdatable.cpp
++++ b/bpf/netd/NetdUpdatable.cpp
+@@ -24,23 +24,33 @@
+ #include "NetdUpdatablePublic.h"
+ 
+ static android::net::BpfHandler sBpfHandler;
++static bool sBpfAvailable = false;
+ 
+ int libnetd_updatable_init(const char* cg2_path) {
+     android::base::InitLogging(/*argv=*/nullptr);
+     LOG(INFO) << __func__ << ": Initializing";
+ 
++    if (!cg2_path || cg2_path[0] == '\0') {
++        LOG(WARNING) << __func__ << ": cgroup v2 is unavailable; disabling BPF on legacy device";
++        sBpfAvailable = false;
++        return 0;
++    }
++
+     android::netdutils::Status ret = sBpfHandler.init(cg2_path);
+     if (!android::netdutils::isOk(ret)) {
+         LOG(ERROR) << __func__ << ": Failed: (" << ret.code() << ") " << ret.msg();
+         abort();
+     }
++    sBpfAvailable = true;
+     return 0;
+ }
+ 
+ int libnetd_updatable_tagSocket(int sockFd, uint32_t tag, uid_t chargeUid, uid_t realUid) {
++    if (!sBpfAvailable) return 0;
+     return sBpfHandler.tagSocket(sockFd, tag, chargeUid, realUid);
+ }
+ 
+ int libnetd_updatable_untagSocket(int sockFd) {
++    if (!sBpfAvailable) return 0;
+     return sBpfHandler.untagSocket(sockFd);
+ }
+diff --git a/framework/src/android/net/BpfNetMapsUtils.java b/framework/src/android/net/BpfNetMapsUtils.java
+index 1760fa7ec2..82f368fb2e 100644
+--- a/framework/src/android/net/BpfNetMapsUtils.java
++++ b/framework/src/android/net/BpfNetMapsUtils.java
+@@ -270,7 +270,9 @@ public class BpfNetMapsUtils {
+         final long uidRuleConfig;
+         final long uidMatch;
+         try {
+-            uidRuleConfig = configurationMap.getValue(UID_RULES_CONFIGURATION_KEY).val;
++            // Legacy (no-eBPF) kernels use an in-memory map that may lack this key.
++            final U32 config = configurationMap.getValue(UID_RULES_CONFIGURATION_KEY);
++            uidRuleConfig = (config != null) ? config.val : 0L;
+             final UidOwnerValue value = uidOwnerMap.getValue(new Struct.S32(uid));
+             uidMatch = (value != null) ? value.rule : 0L;
+         } catch (ErrnoException e) {
+@@ -366,7 +368,8 @@ public class BpfNetMapsUtils {
+         throwIfPreT("getDataSaverEnabled is not available on pre-T devices");
+ 
+         try {
+-            return dataSaverEnabledMap.getValue(DATA_SAVER_ENABLED_KEY).val == DATA_SAVER_ENABLED;
++            final U8 enabled = dataSaverEnabledMap.getValue(DATA_SAVER_ENABLED_KEY);
++            return enabled != null && enabled.val == DATA_SAVER_ENABLED;
+         } catch (ErrnoException e) {
+             throw new ServiceSpecificException(e.errno, "Unable to get data saver: "
+                     + Os.strerror(e.errno));
+diff --git a/service-t/native/libs/libnetworkstats/BpfNetworkStats.cpp b/service-t/native/libs/libnetworkstats/BpfNetworkStats.cpp
+index ae8dbbe321..eb41b66448 100644
+--- a/service-t/native/libs/libnetworkstats/BpfNetworkStats.cpp
++++ b/service-t/native/libs/libnetworkstats/BpfNetworkStats.cpp
+@@ -25,6 +25,7 @@
+ #include "android-base/file.h"
+ #include "android-base/strings.h"
+ #include "android-base/unique_fd.h"
++#include "android-base/properties.h"
+ #include "bpf/BpfMap.h"
+ #include "netd.h"
+ #include "netdbpf/BpfNetworkStats.h"
+@@ -40,6 +41,10 @@ namespace bpf {
+ 
+ using base::Result;
+ 
++static bool isLegacyKernel() {
++    return base::GetBoolProperty("ro.s4.legacy_kernel", false);
++}
++
+ BpfMapRW<uint32_t, IfaceValue>& getIfaceIndexNameMap() {
+     static BpfMapRW<uint32_t, IfaceValue> ifaceIndexNameMap(IFACE_INDEX_NAME_MAP_PATH);
+     return ifaceIndexNameMap;
+@@ -92,7 +97,7 @@ Result<IfaceValue> ifindex2name(const uint32_t ifindex) {
+ }
+ 
+ void bpfRegisterIface(const char* iface) {
+-    if (!iface) return;
++    if (isLegacyKernel() || !iface) return;
+     if (strlen(iface) >= sizeof(IfaceValue)) return;
+     uint32_t ifindex = if_nametoindex(iface);
+     if (!ifindex) return;
+@@ -114,6 +119,10 @@ int bpfGetUidStatsInternal(uid_t uid, StatsValue* stats,
+ }
+ 
+ int bpfGetUidStats(uid_t uid, StatsValue* stats) {
++    if (isLegacyKernel()) {
++        *stats = {};
++        return 0;
++    }
+     static BpfMapRO<uint32_t, StatsValue> appUidStatsMap(APP_UID_STATS_MAP_PATH);
+     return bpfGetUidStatsInternal(uid, stats, appUidStatsMap);
+ }
+@@ -169,6 +178,10 @@ int bpfGetIfaceStatsInternal(const char* iface, StatsValue* stats,
+ }
+ 
+ int bpfGetIfaceStats(const char* iface, StatsValue* stats) {
++    if (isLegacyKernel()) {
++        *stats = {};
++        return 0;
++    }
+     return bpfGetIfaceStatsInternal(iface, stats, getIfaceStatsMap(), ifindex2name);
+ }
+ 
+@@ -184,6 +197,10 @@ int bpfGetIfIndexStatsInternal(uint32_t ifindex, StatsValue* stats,
+ }
+ 
+ int bpfGetIfIndexStats(int ifindex, StatsValue* stats) {
++    if (isLegacyKernel()) {
++        *stats = {};
++        return 0;
++    }
+     return bpfGetIfIndexStatsInternal(ifindex, stats, getIfaceStatsMap());
+ }
+ 
+@@ -252,6 +269,11 @@ int parseBpfNetworkStatsDetailInternal(std::vector<stats_line>& lines,
+ }
+ 
+ int parseBpfNetworkStatsDetail(std::vector<stats_line>* lines) {
++    if (isLegacyKernel()) {
++        lines->clear();
++        ALOGI("Skipping BPF network stats on legacy kernel");
++        return 0;
++    }
+     static BpfMapRO<uint32_t, uint32_t> configurationMap(CONFIGURATION_MAP_PATH);
+     static BpfMap<StatsKey, StatsValue> statsMapA(STATS_MAP_A_PATH);
+     static BpfMap<StatsKey, StatsValue> statsMapB(STATS_MAP_B_PATH);
+@@ -316,6 +338,11 @@ int parseBpfNetworkStatsDevInternal(std::vector<stats_line>& lines,
+ }
+ 
+ int parseBpfNetworkStatsDev(std::vector<stats_line>* lines) {
++    if (isLegacyKernel()) {
++        lines->clear();
++        ALOGI("Skipping BPF device stats on legacy kernel");
++        return 0;
++    }
+     return parseBpfNetworkStatsDevInternal(*lines, getIfaceStatsMap(), ifindex2name);
+ }
+ 
+diff --git a/service-t/src/com/android/server/NetworkStatsServiceInitializer.java b/service-t/src/com/android/server/NetworkStatsServiceInitializer.java
+index 675e5a1057..f2869db8b5 100644
+--- a/service-t/src/com/android/server/NetworkStatsServiceInitializer.java
++++ b/service-t/src/com/android/server/NetworkStatsServiceInitializer.java
+@@ -41,7 +41,7 @@ public final class NetworkStatsServiceInitializer extends SystemService {
+         System.loadLibrary("service-connectivity");
+         mStatsService = maybeCreateNetworkStatsService(context);
+         mNetworkTracingFlagEnabled = DeviceConfigUtils.isTetheringFeatureEnabled(
+-            context, ENABLE_NETWORK_TRACING);
++                context, ENABLE_NETWORK_TRACING);
+     }
+ 
+     @Override
+@@ -56,7 +56,8 @@ public final class NetworkStatsServiceInitializer extends SystemService {
+         // The following code registers the Perfetto Network Trace Handler. The enhanced tracing
+         // is intended to be used for debugging and diagnosing issues. This is enabled by default
+         // on userdebug/eng builds and flag protected in user builds.
+-        if (SdkLevel.isAtLeastU() && (mNetworkTracingFlagEnabled || !Build.TYPE.equals("user"))) {
++        if (SdkLevel.isAtLeastU() && (mNetworkTracingFlagEnabled
++                || !Build.TYPE.equals("user"))) {
+             Log.i(TAG, "Initializing network tracing hooks");
+             NetworkStatsService.nativeInitNetworkTracing();
+         }
+diff --git a/service/jni/com_android_server_connectivity_ClatCoordinator.cpp b/service/jni/com_android_server_connectivity_ClatCoordinator.cpp
+index 70991ebad3..9805955995 100644
+--- a/service/jni/com_android_server_connectivity_ClatCoordinator.cpp
++++ b/service/jni/com_android_server_connectivity_ClatCoordinator.cpp
+@@ -28,8 +28,10 @@
+ #include <spawn.h>
+ #include <sys/stat.h>
+ #include <sys/types.h>
++#include <sys/utsname.h>
+ #include <sys/wait.h>
+ #include <sys/xattr.h>
++#include <string.h>
+ #include <string>
+ #include <unistd.h>
+ 
+@@ -132,7 +134,20 @@ static void verifyClatPerms() {
+ 
+ #undef V2
+ 
+-    if (fatal) abort();
++    if (fatal) {
++        struct utsname kernel = {};
++        // The Galaxy S4 jflte kernel is Linux 3.4 and predates the CLAT eBPF
++        // maps verified above. Keep the diagnostics, but do not abort
++        // system_server when those kernel-era checks cannot pass.
++        const bool legacyJfKernel = uname(&kernel) == 0 &&
++                strncmp(kernel.release, "3.4.", 4) == 0;
++        if (legacyJfKernel) {
++            ALOGE("CLAT permission/BPF verification failed on legacy kernel %s; continuing",
++                    kernel.release);
++        } else {
++            abort();
++        }
++    }
+ }
+ 
+ #undef V
+diff --git a/service/src/com/android/server/BpfNetMaps.java b/service/src/com/android/server/BpfNetMaps.java
+index a96819380c..9b36acca84 100644
+--- a/service/src/com/android/server/BpfNetMaps.java
++++ b/service/src/com/android/server/BpfNetMaps.java
+@@ -59,6 +59,7 @@ import android.net.UidOwnerValue;
+ import android.os.Build;
+ import android.os.RemoteException;
+ import android.os.ServiceSpecificException;
++import android.os.SystemProperties;
+ import android.os.UserHandle;
+ import android.system.ErrnoException;
+ import android.system.Os;
+@@ -91,6 +92,7 @@ import com.android.server.connectivity.InterfaceTracker;
+ 
+ import java.io.FileDescriptor;
+ import java.io.IOException;
++import java.lang.reflect.Proxy;
+ import java.net.InetAddress;
+ import java.util.Arrays;
+ import java.util.List;
+@@ -111,6 +113,8 @@ public class BpfNetMaps {
+     }
+ 
+     private static final String TAG = "BpfNetMaps";
++    private static final boolean LEGACY_KERNEL_NO_BPF =
++            SystemProperties.getBoolean("ro.s4.legacy_kernel", false);
+     private final INetd mNetd;
+     private final Dependencies mDeps;
+     // Use legacy netd for releases before T.
+@@ -377,10 +381,52 @@ public class BpfNetMaps {
+      * Initializes the class if it is not already initialized. This method will open maps but not
+      * cause any other effects. This method may be called multiple times on any thread.
+      */
++    @SuppressWarnings("unchecked")
++    private static <K extends Struct, V extends Struct> IBpfMap<K, V> newLegacyNoOpMap(
++            final Class<V> valueClass) {
++        return (IBpfMap<K, V>) Proxy.newProxyInstance(IBpfMap.class.getClassLoader(),
++                new Class<?>[] { IBpfMap.class }, (proxy, method, args) -> {
++                    final String name = method.getName();
++                    if ("toString".equals(name)) return "LegacyNoOpBpfMap";
++                    if ("hashCode".equals(name)) return System.identityHashCode(proxy);
++                    if ("equals".equals(name)) return proxy == args[0];
++                    if ("getValue".equals(name)) {
++                        if (valueClass == U32.class) return new U32(0);
++                        if (valueClass == U8.class) return new U8((short) 0);
++                        if (valueClass == Bool.class) return new Bool(false);
++                        return null;
++                    }
++                    if ("getFirstKey".equals(name) || "getNextKey".equals(name)) return null;
++                    if ("isEmpty".equals(name)) return true;
++                    if ("containsKey".equals(name) || "deleteEntry".equals(name)
++                            || "insertOrReplaceEntry".equals(name)) return false;
++                    if (method.getReturnType() == boolean.class) return false;
++                    if (method.getReturnType() == int.class) return 0;
++                    if (method.getReturnType() == long.class) return 0L;
++                    return null;
++                });
++    }
++
++    private static void initLegacyNoOpBpfMaps() {
++        sConfigurationMap = newLegacyNoOpMap(U32.class);
++        sUidOwnerMap = newLegacyNoOpMap(UidOwnerValue.class);
++        sUidPermissionMap = newLegacyNoOpMap(U8.class);
++        sCookieTagMap = newLegacyNoOpMap(CookieTagMapValue.class);
++        sDataSaverEnabledMap = newLegacyNoOpMap(U8.class);
++        sIngressDiscardMap = newLegacyNoOpMap(IngressDiscardValue.class);
++        sLocalNetAccessMap = newLegacyNoOpMap(Bool.class);
++        sLocalNetBlockedUidMap = newLegacyNoOpMap(Bool.class);
++    }
++
+     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+     private static synchronized void ensureInitialized(final Context context) {
+         if (sInitialized) return;
+-        initBpfMaps();
++        if (LEGACY_KERNEL_NO_BPF) {
++            Log.w(TAG, "Using no-op BPF maps on legacy jflte kernel without sys_bpf");
++            initLegacyNoOpBpfMaps();
++        } else {
++            initBpfMaps();
++        }
+         sInitialized = true;
+     }
+ 
+@@ -1246,7 +1292,8 @@ public class BpfNetMaps {
+     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+     private void dumpOwnerMatchConfig(final IndentingPrintWriter pw) {
+         try {
+-            final long match = sConfigurationMap.getValue(UID_RULES_CONFIGURATION_KEY).val;
++            final U32 value = sConfigurationMap.getValue(UID_RULES_CONFIGURATION_KEY);
++            final long match = (value != null) ? value.val : 0L;
+             pw.println("current ownerMatch configuration: " + match + " " + matchToString(match));
+         } catch (ErrnoException e) {
+             pw.println("Failed to read ownerMatch configuration: " + e);
+@@ -1255,7 +1302,8 @@ public class BpfNetMaps {
+ 
+     private void dumpCurrentStatsMapConfig(final IndentingPrintWriter pw) {
+         try {
+-            final long config = sConfigurationMap.getValue(CURRENT_STATS_MAP_CONFIGURATION_KEY).val;
++            final U32 value = sConfigurationMap.getValue(CURRENT_STATS_MAP_CONFIGURATION_KEY);
++            final long config = (value != null) ? value.val : STATS_SELECT_MAP_A;
+             final String currentStatsMap =
+                     (config == STATS_SELECT_MAP_A) ? "SELECT_MAP_A" : "SELECT_MAP_B";
+             pw.println("current statsMap configuration: " + config + " " + currentStatsMap);
+@@ -1266,7 +1314,8 @@ public class BpfNetMaps {
+ 
+     private void dumpDataSaverConfig(final IndentingPrintWriter pw) {
+         try {
+-            final short config = sDataSaverEnabledMap.getValue(DATA_SAVER_ENABLED_KEY).val;
++            final U8 value = sDataSaverEnabledMap.getValue(DATA_SAVER_ENABLED_KEY);
++            final short config = (value != null) ? value.val : DATA_SAVER_DISABLED;
+             // Any non-zero value converted from short to boolean is true by convention.
+             pw.println("sDataSaverEnabledMap: " + (config != DATA_SAVER_DISABLED));
+         } catch (ErrnoException e) {
+diff --git a/staticlibs/device/com/android/net/module/util/BpfBitmap.java b/staticlibs/device/com/android/net/module/util/BpfBitmap.java
+index 8f45c651a8..b1a16ecf76 100644
+--- a/staticlibs/device/com/android/net/module/util/BpfBitmap.java
++++ b/staticlibs/device/com/android/net/module/util/BpfBitmap.java
+@@ -65,6 +65,10 @@ public class BpfBitmap {
+     public boolean get(int index) throws ErrnoException  {
+         if (index < 0) return false;
+ 
++        if (mMapFd < 0) {
++            final Struct.S64 value = mBpfMap.getValue(new Struct.S32(index));
++            return value != null && value.val != 0;
++        }
+         final int ret = nativeGet(mMapFd, index);
+         if (ret < 0) {
+             throw new ErrnoException("nativeGet", -ret);
+@@ -81,6 +85,10 @@ public class BpfBitmap {
+     public void set(int index, boolean set) throws ErrnoException {
+         if (index < 0) throw new IllegalArgumentException("Index out of bounds.");
+ 
++        if (mMapFd < 0) {
++            mBpfMap.updateEntry(new Struct.S32(index), new Struct.S64(set ? 1 : 0));
++            return;
++        }
+         final int ret = nativeSet(mMapFd, index, set);
+         if (ret < 0) {
+             throw new ErrnoException("nativeSet", -ret);
+diff --git a/staticlibs/device/com/android/net/module/util/BpfMap.java b/staticlibs/device/com/android/net/module/util/BpfMap.java
+index 5488706533..813254f420 100644
+--- a/staticlibs/device/com/android/net/module/util/BpfMap.java
++++ b/staticlibs/device/com/android/net/module/util/BpfMap.java
+@@ -21,6 +21,7 @@ import static android.system.OsConstants.ENOENT;
+ 
+ import android.os.Build;
+ import android.os.ParcelFileDescriptor;
++import android.os.SystemProperties;
+ import android.system.ErrnoException;
+ import android.util.Pair;
+ 
+@@ -30,6 +31,9 @@ import androidx.annotation.RequiresApi;
+ 
+ import dalvik.annotation.optimization.FastNative;
+ 
++import java.util.ArrayList;
++import java.util.Arrays;
++import java.util.Map;
+ import java.util.NoSuchElementException;
+ import java.util.Objects;
+ import java.util.concurrent.ConcurrentHashMap;
+@@ -64,7 +68,14 @@ public class BpfMap<K extends Struct, V extends Struct> implements IBpfMap<K, V>
+     private static final int BPF_NOEXIST = 1;
+     private static final int BPF_EXIST = 2;
+ 
++    private static final boolean USE_LEGACY_MAP_FALLBACK =
++            SystemProperties.getBoolean("ro.s4.legacy_kernel", false);
++
++    private static final ConcurrentHashMap<String, Map<ByteArrayKey, byte[]>> sLegacyMaps =
++            new ConcurrentHashMap<>();
++
+     private final ParcelFileDescriptor mMapFd;
++    private final Map<ByteArrayKey, byte[]> mLegacyEntries;
+     private final Class<K> mKeyClass;
+     private final Class<V> mValueClass;
+     private final int mKeySize;
+@@ -72,12 +83,31 @@ public class BpfMap<K extends Struct, V extends Struct> implements IBpfMap<K, V>
+ 
+     // The following is (ab)used by BpfBitmap.java
+     /* package */ int getFd() {
+-        return mMapFd.getFd();
++        return mMapFd == null ? -1 : mMapFd.getFd();
+     }
+ 
+     private static ConcurrentHashMap<Pair<String, Integer>, ParcelFileDescriptor> sFdCache =
+             new ConcurrentHashMap<>();
+ 
++    private static final class ByteArrayKey {
++        final byte[] bytes;
++
++        ByteArrayKey(byte[] bytes) {
++            this.bytes = bytes.clone();
++        }
++
++        @Override
++        public boolean equals(Object other) {
++            return other instanceof ByteArrayKey
++                    && Arrays.equals(bytes, ((ByteArrayKey) other).bytes);
++        }
++
++        @Override
++        public int hashCode() {
++            return Arrays.hashCode(bytes);
++        }
++    }
++
+     private static ParcelFileDescriptor checkModeExclusivity(ParcelFileDescriptor fd, int mode)
+             throws ErrnoException {
+         if (mode == BPF_F_RDWR_EXCLUSIVE) throw new ErrnoException("cachedBpfFdGet", EBUSY);
+@@ -124,7 +154,15 @@ public class BpfMap<K extends Struct, V extends Struct> implements IBpfMap<K, V>
+         mValueClass = value;
+         mKeySize = Struct.getSize(key);
+         mValueSize = Struct.getSize(value);
+-        mMapFd = cachedBpfFdGet(path, flag, mKeySize, mValueSize);
++        if (USE_LEGACY_MAP_FALLBACK) {
++            mMapFd = null;
++            final String mapId = path + "#" + mKeySize + "#" + mValueSize;
++            mLegacyEntries = sLegacyMaps.computeIfAbsent(mapId, ignored ->
++                    java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>()));
++        } else {
++            mMapFd = cachedBpfFdGet(path, flag, mKeySize, mValueSize);
++            mLegacyEntries = null;
++        }
+     }
+ 
+     /**
+@@ -144,6 +182,12 @@ public class BpfMap<K extends Struct, V extends Struct> implements IBpfMap<K, V>
+      */
+     @Override
+     public void updateEntry(K key, V value) throws ErrnoException {
++        if (mLegacyEntries != null) {
++            synchronized (mLegacyEntries) {
++                mLegacyEntries.put(new ByteArrayKey(key.writeToBytes()), value.writeToBytes());
++            }
++            return;
++        }
+         nativeWriteToMapEntry(mMapFd.getFd(), key.writeToBytes(), value.writeToBytes(), BPF_ANY);
+     }
+ 
+@@ -154,6 +198,16 @@ public class BpfMap<K extends Struct, V extends Struct> implements IBpfMap<K, V>
+     @Override
+     public void insertEntry(K key, V value)
+             throws ErrnoException, IllegalStateException {
++        if (mLegacyEntries != null) {
++            synchronized (mLegacyEntries) {
++                final ByteArrayKey mapKey = new ByteArrayKey(key.writeToBytes());
++                if (mLegacyEntries.containsKey(mapKey)) {
++                    throw new IllegalStateException(key + " already exists");
++                }
++                mLegacyEntries.put(mapKey, value.writeToBytes());
++            }
++            return;
++        }
+         try {
+             nativeWriteToMapEntry(mMapFd.getFd(), key.writeToBytes(), value.writeToBytes(),
+                     BPF_NOEXIST);
+@@ -171,6 +225,16 @@ public class BpfMap<K extends Struct, V extends Struct> implements IBpfMap<K, V>
+     @Override
+     public void replaceEntry(K key, V value)
+             throws ErrnoException, NoSuchElementException {
++        if (mLegacyEntries != null) {
++            synchronized (mLegacyEntries) {
++                final ByteArrayKey mapKey = new ByteArrayKey(key.writeToBytes());
++                if (!mLegacyEntries.containsKey(mapKey)) {
++                    throw new NoSuchElementException(key + " not found");
++                }
++                mLegacyEntries.put(mapKey, value.writeToBytes());
++            }
++            return;
++        }
+         try {
+             nativeWriteToMapEntry(mMapFd.getFd(), key.writeToBytes(), value.writeToBytes(),
+                     BPF_EXIST);
+@@ -190,6 +254,14 @@ public class BpfMap<K extends Struct, V extends Struct> implements IBpfMap<K, V>
+     @Override
+     public boolean insertOrReplaceEntry(K key, V value)
+             throws ErrnoException {
++        if (mLegacyEntries != null) {
++            synchronized (mLegacyEntries) {
++                final ByteArrayKey mapKey = new ByteArrayKey(key.writeToBytes());
++                final boolean inserted = !mLegacyEntries.containsKey(mapKey);
++                mLegacyEntries.put(mapKey, value.writeToBytes());
++                return inserted;
++            }
++        }
+         try {
+             nativeWriteToMapEntry(mMapFd.getFd(), key.writeToBytes(), value.writeToBytes(),
+                     BPF_NOEXIST);
+@@ -216,10 +288,26 @@ public class BpfMap<K extends Struct, V extends Struct> implements IBpfMap<K, V>
+     /** Remove existing key from eBpf map. Return false if map was not modified. */
+     @Override
+     public boolean deleteEntry(K key) throws ErrnoException {
++        if (mLegacyEntries != null) {
++            synchronized (mLegacyEntries) {
++                return mLegacyEntries.remove(new ByteArrayKey(key.writeToBytes())) != null;
++            }
++        }
+         return nativeDeleteMapEntry(mMapFd.getFd(), key.writeToBytes());
+     }
+ 
+     private K getNextKeyInternal(@Nullable K key) throws ErrnoException {
++        if (mLegacyEntries != null) {
++            synchronized (mLegacyEntries) {
++                final ArrayList<ByteArrayKey> keys = new ArrayList<>(mLegacyEntries.keySet());
++                if (keys.isEmpty()) return null;
++                if (key == null) return Struct.parse(mKeyClass, keys.get(0).bytes);
++                final ByteArrayKey current = new ByteArrayKey(key.writeToBytes());
++                final int index = keys.indexOf(current);
++                final int next = index < 0 ? 0 : index + 1;
++                return next >= keys.size() ? null : Struct.parse(mKeyClass, keys.get(next).bytes);
++            }
++        }
+         byte[] rawKey = new byte[mKeySize];
+ 
+         if (!nativeGetNextMapKey(mMapFd.getFd(),
+@@ -252,6 +340,11 @@ public class BpfMap<K extends Struct, V extends Struct> implements IBpfMap<K, V>
+     public boolean containsKey(@NonNull K key) throws ErrnoException {
+         Objects.requireNonNull(key);
+ 
++        if (mLegacyEntries != null) {
++            synchronized (mLegacyEntries) {
++                return mLegacyEntries.containsKey(new ByteArrayKey(key.writeToBytes()));
++            }
++        }
+         byte[] rawValue = new byte[mValueSize];
+         return nativeFindMapEntry(mMapFd.getFd(), key.writeToBytes(), rawValue);
+     }
+@@ -261,6 +354,12 @@ public class BpfMap<K extends Struct, V extends Struct> implements IBpfMap<K, V>
+     public V getValue(@NonNull K key) throws ErrnoException {
+         Objects.requireNonNull(key);
+ 
++        if (mLegacyEntries != null) {
++            synchronized (mLegacyEntries) {
++                final byte[] rawValue = mLegacyEntries.get(new ByteArrayKey(key.writeToBytes()));
++                return rawValue == null ? null : Struct.parse(mValueClass, rawValue.clone());
++            }
++        }
+         byte[] rawValue = new byte[mValueSize];
+         if (!nativeFindMapEntry(mMapFd.getFd(), key.writeToBytes(), rawValue)) return null;
+ 
+@@ -269,6 +368,7 @@ public class BpfMap<K extends Struct, V extends Struct> implements IBpfMap<K, V>
+ 
+     /** Synchronize Kernel RCU */
+     public static void synchronizeKernelRCU() throws ErrnoException {
++        if (USE_LEGACY_MAP_FALLBACK) return;
+         final int err = nativeSynchronizeKernelRCU();
+         if (err != 0) {
+             final int errno = -err;
+diff --git a/staticlibs/device/com/android/net/module/util/netlink/RtNetlinkAddressMessage.java b/staticlibs/device/com/android/net/module/util/netlink/RtNetlinkAddressMessage.java
+index 4846df7880..8a0407e403 100644
+--- a/staticlibs/device/com/android/net/module/util/netlink/RtNetlinkAddressMessage.java
++++ b/staticlibs/device/com/android/net/module/util/netlink/RtNetlinkAddressMessage.java
+@@ -130,14 +130,16 @@ public class RtNetlinkAddressMessage extends NetlinkMessage {
+ 
+         // The first 8 bits of flags are in the ifaddrmsg.
+         addrMsg.mFlags = addrMsg.mIfaddrmsg.flags;
+-        // IFA_FLAGS. All the flags are in the IF_FLAGS attribute. This should always be present,
+-        // and will overwrite the flags set above.
++        // Newer kernels provide the full flags in IFA_FLAGS. Older kernels (including the
++        // Linux 3.4 kernel used by legacy jflte devices) omit this attribute, so keep the
++        // flags from ifaddrmsg when it is absent.
+         byteBuffer.position(baseOffset);
+         nlAttr = StructNlAttr.findNextAttrOfType(IFA_FLAGS, byteBuffer);
+-        if (nlAttr == null) return null;
+-        final Integer value = nlAttr.getValueAsInteger();
+-        if (value == null) return null;
+-        addrMsg.mFlags = value;
++        if (nlAttr != null) {
++            final Integer value = nlAttr.getValueAsInteger();
++            if (value == null) return null;
++            addrMsg.mFlags = value;
++        }
+ 
+         return addrMsg;
+     }
