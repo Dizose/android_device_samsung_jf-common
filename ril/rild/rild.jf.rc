@@ -1,0 +1,8 @@
+# Replaces hardware/ril's vendor.ril-daemon (rild.rc): same service name,
+# but runs rild-jf linked against the AIDL-capable libril-jf.
+service vendor.ril-daemon /vendor/bin/hw/rild-jf
+    override
+    class main
+    user radio
+    group radio cache inet misc audio log readproc wakelock
+    capabilities BLOCK_SUSPEND NET_ADMIN NET_RAW

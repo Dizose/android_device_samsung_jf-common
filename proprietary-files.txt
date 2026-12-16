@@ -52,7 +52,7 @@ vendor/lib/libqmi_common_so.so|b7b5ef91255892f40d90fce23a67729d59931b01
 vendor/lib/libqmi_csi.so|58fa192caf17bd423727157609bdbbd3f002f56c
 vendor/lib/libqmi_encdec.so|646adac3d29fab55ede8b190c48786c13649b24f
 vendor/lib/libqmiservices.so|b64993179780924f01d32f6c56f67fcf5bffa65c
-vendor/lib/libril-qc-qmi-1.so|4d01f7ab7daae19bccc48f6491d951b7d255bb79
+vendor/lib/libril-qc-qmi-1.so|4d01f7ab7daae19bccc48f6491d951b7d255bb79|608fdaccc1a10a72c18db1ad5626fccb5f4cd485
 vendor/lib/libril-qcril-hook-oem.so|ed231b03c05fa98664d2853996d2d4b16a00d840
 
 ## Network

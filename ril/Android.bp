@@ -1,0 +1,89 @@
+// Android 16 telephony only talks to AIDL radio HALs (android.hardware.radio.*).
+// The jf modem RIL blob (libril-qc-qmi-1.so, RIL_VERSION 11) is a legacy
+// RIL_Init/RIL_RadioFunctions library, so it needs a libril that exposes AIDL.
+// libril here is a copy of device/google/cuttlefish/guest/hals/ril/reference-libril
+// (HIDL radio@1.6 implementation wrapped by libradiocompat into AIDL services).
+// Installed as libril-jf.so; libril-qc-qmi-1.so is patched (blob_fixup) to NEED it.
+
+cc_library_shared {
+    name: "libril.jf",
+    stem: "libril-jf",
+    defaults: ["android.hardware.radio-library.aidl_deps"],
+    vendor: true,
+    cflags: [
+        "-Wextra",
+        "-Wno-unused-parameter",
+    ],
+    srcs: [
+        "libril/RefImsMedia.cpp",
+        "libril/RefImsMediaSession.cpp",
+        "libril/RefRadioConfig.cpp",
+        "libril/RefRadioIms.cpp",
+        "libril/RefRadioModem.cpp",
+        "libril/RefRadioNetwork.cpp",
+        "libril/RefRadioSim.cpp",
+        "libril/RilSapSocket.cpp",
+        "libril/jf_legacy_compat.cpp",
+        "libril/ril.cpp",
+        "libril/ril_config.cpp",
+        "libril/ril_event.cpp",
+        "libril/ril_service.cpp",
+        "libril/sap_service.cpp",
+    ],
+    local_include_dirs: ["libril"],
+    include_dirs: [
+        "hardware/ril/include",
+    ],
+    export_include_dirs: ["libril"],
+    shared_libs: [
+        "android.hardware.radio-library.compat",
+        "android.hardware.radio.config@1.0",
+        "android.hardware.radio.config@1.1",
+        "android.hardware.radio.config@1.2",
+        "android.hardware.radio.config@1.3",
+        "android.hardware.radio.deprecated@1.0",
+        "android.hardware.radio@1.0",
+        "android.hardware.radio@1.1",
+        "android.hardware.radio@1.2",
+        "android.hardware.radio@1.3",
+        "android.hardware.radio@1.4",
+        "android.hardware.radio@1.5",
+        "android.hardware.radio@1.6",
+        "libbase",
+        "libbinder_ndk",
+        "libcutils",
+        "libhardware_legacy",
+        "libhidlbase",
+        "liblog",
+        "librilutils",
+        "libutils",
+    ],
+    static_libs: [
+        "libprotobuf-c-nano-enable_malloc",
+    ],
+}
+
+cc_binary {
+    name: "rild.jf",
+    stem: "rild-jf",
+    vendor: true,
+    relative_install_path: "hw",
+    init_rc: ["rild/rild.jf.rc"],
+    vintf_fragments: ["rild/android.hardware.radio.jf.xml"],
+    srcs: ["rild/rild.c"],
+    cflags: [
+        "-DRIL_SHLIB",
+        "-DPRODUCT_COMPATIBLE_PROPERTY",
+        "-Wall",
+        "-Werror",
+        "-Wno-unused-parameter",
+    ],
+    include_dirs: ["hardware/ril/include"],
+    shared_libs: [
+        "libcutils",
+        "libdl",
+        "liblog",
+        "libril.jf",
+    ],
+    whole_static_libs: ["librilutils"],
+}
