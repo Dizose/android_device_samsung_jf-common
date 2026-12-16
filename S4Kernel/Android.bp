@@ -1,0 +1,14 @@
+// S4 Kernel: small kernel tuning app for jflte. Writes persist.s4k.* props;
+// /vendor/bin/s4_kernelctl.sh (root, started by init) validates and applies them.
+android_app {
+    name: "S4Kernel",
+    srcs: ["src/**/*.java"],
+    resource_dirs: ["res"],
+    platform_apis: true,
+    certificate: "platform",
+    privileged: true,
+    system_ext_specific: true,
+    optimize: {
+        enabled: false,
+    },
+}
