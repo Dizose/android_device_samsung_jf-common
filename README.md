@@ -3,13 +3,20 @@ Copyright (C) 2017-2019 The LineageOS Project
 
 Common device configuration for Samsung Galaxy S4
 
-WORK IN PROGRESS. WILL EAT YOUR CAT.
+## Android 16 (LineageOS 23.2)
 
-The Android 16 / LineageOS 23.2 changes in this branch are experimental, but
-the GT-I9505 now boots to the home screen. See the jfltexx README for the
-feature status. This common tree is used together with
-`device/samsung/jfltexx`, `device/samsung/qcom-common` and `kernel/samsung/jf`;
-proprietary binaries are not included.
+This branch runs Android 16 / LineageOS 23.2 on the Galaxy S4 (GT-I9505).
+**The system boots and works**: it reaches the home screen, and Wi-Fi,
+Bluetooth, audio, sensors, the camera HAL, Google apps and Magisk are up.
+Many features still **need more testing** (calls/SMS/mobile data with a SIM,
+GPS, camera capture, video playback), so treat it as a test build, not a
+daily-driver release. See the
+[jfltexx README](https://github.com/Dizose/android_device_samsung_jfltexx)
+for the detailed feature status.
+
+This common tree is used together with `device/samsung/jfltexx`,
+`device/samsung/qcom-common` and `kernel/samsung/jf`; proprietary binaries are
+not included.
 
 Notable parts:
 
