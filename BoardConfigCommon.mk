@@ -109,6 +109,12 @@ TARGET_PROCESS_SDK_VERSION_OVERRIDE += \
     /system/bin/mediaserver=22 \
     /system/vendor/bin/mm-qcamera-daemon=22
 
+# Android 16 no longer consumes TARGET_PROCESS_SDK_VERSION_OVERRIDE.
+# Limit compatibility to the confirmed legacy camera daemon and sensor service.
+SOONG_CONFIG_NAMESPACES += legacy_linker
+SOONG_CONFIG_legacy_linker += process_sdk_overrides
+SOONG_CONFIG_legacy_linker_process_sdk_overrides := /vendor/bin/mm-qcamera-daemon=22:/system/vendor/bin/mm-qcamera-daemon=22:/vendor/bin/hw/android.hardware.sensors@1.0-service.jf=22:/system/vendor/bin/hw/android.hardware.sensors@1.0-service.jf=22
+
 # Display
 TARGET_ADDITIONAL_GRALLOC_10_USAGE_BITS := 0x2000U | 0x02000000U
 TARGET_DISABLE_POSTRENDER_CLEANUP := true

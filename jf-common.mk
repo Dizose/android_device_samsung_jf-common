@@ -24,6 +24,15 @@ AB_OTA_UPDATER := false
 # Galaxy S4 launched with Android 4.3 (API 18).
 PRODUCT_SHIPPING_API_LEVEL := 18
 
+# ART: kernel 3.4 has no userfaultfd, so the runtime always falls back to the
+# CC collector. With the default (kernel version unknown at build time) the
+# boot image and every odex are compiled for CMC, get rejected on device and
+# all Java code ends up interpreted. Build everything for CC.
+PRODUCT_ENABLE_UFFD_GC := false
+
+# Read manifest feature flags from shipped protos: this device has no /metadata.
+PRODUCT_RELEASE_CONFIG_MAPS += device/samsung/jf-common/configs/release/release_config_map.textproto
+
 # Get non-open-source specific aspects if available
 $(call inherit-product, vendor/samsung/jf-common/jf-common-vendor.mk)
 
@@ -116,16 +125,24 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/audio/mixer_paths_jflte.xml:$(TARGET_COPY_OUT_VENDOR)/etc/mixer_paths.xml
 endif
 
-# Bluetooth
+# BCM4335 requires libbt-vendor power, UART and firmware initialization.
+# The framework supports HIDL 1.1 through its legacy HCI backend.
 PRODUCT_PACKAGES += \
-    android.hardware.bluetooth@1.0-impl \
+    android.hardware.bluetooth@1.1-service \
     libbt-vendor
 
 # Camera
+# Android 12+ cameraserver only accepts HAL3 devices. camera.msm8960 is the
+# HAL3on1 adapter (camera/hal3on1) which drives the HAL1 stack:
+# camera.legacy.msm8960 (CameraWrapper) -> camera.vendor.msm8960 (blob).
 PRODUCT_PACKAGES += \
-    android.hardware.camera.provider@2.4-impl.jf \
-    camera.device@1.0-impl.jf \
+    android.hardware.camera.provider@2.4-impl \
+    camera.device@3.2-impl \
+    camera.device@3.3-impl \
     camera.msm8960 \
+    camera.legacy.msm8960 \
+    libcamera_client.jf-vendor \
+    libsensorndkbridge \
     Aperture
 
 # Display
@@ -160,13 +177,21 @@ PRODUCT_PACKAGES += \
     FlipFlap
 endif
 
-# GPS
+# GPS/GNSS - HIDL 1.0 passthrough wrapping legacy gps.msm8960.so C HAL.
+# Android 16 at target-level=5 has no minimum GNSS HAL version requirement (cm.5.xml is kernel-only).
+# Upgrading to 2.1 service would use a mock/template impl and break real GPS.
 PRODUCT_PACKAGES += \
     android.hardware.gnss@1.0-impl \
     android.hardware.gnss@1.0-service \
     gps.conf \
     gps.msm8960 \
     sap.conf
+
+# Radio: AIDL-capable libril (ril/, from cuttlefish reference-libril) + rild
+# that loads the Samsung QC RIL blob via vendor.rild.libpath.
+PRODUCT_PACKAGES += \
+    libril.jf \
+    rild.jf
 
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/sec_config:$(TARGET_COPY_OUT_VENDOR)/etc/sec_config
@@ -232,7 +257,10 @@ PRODUCT_PACKAGES += \
 # Power
 PRODUCT_PACKAGES += \
     android.hardware.power@1.1-service.jf \
-    android.hardware.power-service.example
+    S4Kernel
+# Note: do not add android.hardware.power-service.example: the framework
+# prefers AIDL IPower, so the no-op example HAL would swallow all
+# interaction/launch boost hints meant for the jf HAL.
 
 # Ramdisk
 PRODUCT_COPY_FILES += \
@@ -245,6 +273,8 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/s4-bootwatch.sh:$(TARGET_COPY_OUT_VENDOR)/bin/s4-bootwatch.sh \
     $(LOCAL_PATH)/rootdir/s4-boot-timeout.sh:$(TARGET_COPY_OUT_VENDOR)/bin/s4-boot-timeout.sh \
     $(LOCAL_PATH)/rootdir/s4-usb-reconnect.sh:$(TARGET_COPY_OUT_VENDOR)/bin/s4-usb-reconnect.sh \
+    $(LOCAL_PATH)/rootdir/vendor/bin/s4_hal_logger.sh:$(TARGET_COPY_OUT_VENDOR)/bin/s4_hal_logger.sh \
+    $(LOCAL_PATH)/rootdir/vendor/bin/s4_kernelctl.sh:$(TARGET_COPY_OUT_VENDOR)/bin/s4_kernelctl.sh \
     $(LOCAL_PATH)/rootdir/ueventd.qcom.rc:$(TARGET_COPY_OUT_VENDOR)/ueventd.rc
 
 # Kernel Modules

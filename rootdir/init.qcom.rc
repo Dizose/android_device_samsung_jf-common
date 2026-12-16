@@ -67,6 +67,9 @@ on post-fs
     chmod 0222 /sys/kernel/debug/tracing/trace_marker
 
 on post-fs-data
+    # Configure the 1 GiB ZRAM swap entry from vendor fstab.
+    swapon_all /vendor/etc/fstab.qcom
+
     # Create the directories used by the Wireless subsystem
     mkdir /data/vendor/wifi 0771 wifi wifi
     mkdir /data/vendor/wifi/wpa 0771 wifi wifi
@@ -395,6 +398,11 @@ on early-boot
 on jf-camera-boot-0
     enable vendor.qcamerasvr
 
+# Boot-diagnostic builds still need the legacy camera daemon available for
+# CameraProvider to enumerate the jflte camera sensors.
+on jf-camera-boot-1
+    enable vendor.qcamerasvr
+
 service vendor.mpdecision /vendor/bin/mpdecision --no_sleep --avg_comp
     class main
     user root
@@ -497,5 +505,49 @@ service s4-bootwatch /system/bin/sh /vendor/bin/s4-bootwatch.sh
     disabled
     user root
     group root
+    oneshot
+    stdio_to_kmsg
+
+on property:sys.boot_completed=1
+    start s4-hal-logger
+    start s4-kernelctl-boot
+    start s4-kernelctl-bootok
+
+# S4 Kernel app: the app sets persist.s4k.* and bumps sys.s4k.apply
+on property:sys.s4k.apply=*
+    start s4-kernelctl-apply
+
+on property:sys.s4k.refresh=*
+    start s4-kernelctl-status
+
+service s4-kernelctl-boot /system/bin/sh /vendor/bin/s4_kernelctl.sh boot
+    disabled
+    oneshot
+    user root
+    group root system
+
+service s4-kernelctl-bootok /system/bin/sh /vendor/bin/s4_kernelctl.sh bootok
+    disabled
+    oneshot
+    user root
+    group root system
+
+service s4-kernelctl-apply /system/bin/sh /vendor/bin/s4_kernelctl.sh apply
+    disabled
+    oneshot
+    user root
+    group root system
+
+service s4-kernelctl-status /system/bin/sh /vendor/bin/s4_kernelctl.sh status
+    disabled
+    oneshot
+    user root
+    group root system
+
+service s4-hal-logger /system/bin/sh /vendor/bin/s4_hal_logger.sh
+    class late_start
+    disabled
+    user root
+    group root system log radio bluetooth wifi
     oneshot
     stdio_to_kmsg

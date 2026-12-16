@@ -1,0 +1,17 @@
+// Device-scoped manifest flag compatibility for Galaxy S4.
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+aconfig_values {
+    name: "aconfig-values-jf-proto-manifest",
+    package: "android.content.res",
+    srcs: ["use_new_aconfig_storage.textproto"],
+    visibility: ["//visibility:private"],
+}
+
+aconfig_value_set {
+    name: "aconfig_value_set-jf-proto-manifest",
+    values: ["aconfig-values-jf-proto-manifest"],
+    visibility: ["//visibility:public"],
+}

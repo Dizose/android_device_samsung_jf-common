@@ -1,6 +1,7 @@
 # Bluetooth
 PRODUCT_PROPERTY_OVERRIDES += \
-    ro.bt.bdaddr_path=/efs/bluetooth/bt_addr
+    ro.bt.bdaddr_path=/efs/bluetooth/bt_addr \
+    vendor.ser.bt-uart=/dev/ttyHS0
 
 # Camera
 PRODUCT_PROPERTY_OVERRIDES += \
@@ -22,6 +23,7 @@ PRODUCT_PROPERTY_OVERRIDES += \
 # Graphics
 PRODUCT_PROPERTY_OVERRIDES += \
     debug.composition.type=c2d \
+    debug.hwui.renderer=opengl \
     debug.hwui.use_buffer_age=false \
     debug.sf.enable_gl_backpressure=1 \
     debug.sf.latch_unsignaled=1 \
@@ -32,7 +34,6 @@ PRODUCT_PROPERTY_OVERRIDES += \
 # Media
 PRODUCT_PROPERTY_OVERRIDES += \
     audio.offload.disable=1 \
-    debug.stagefright.ccodec=0 \
     persist.vendor.audio.fluence.speaker=true \
     persist.vendor.audio.fluence.voicecall=true \
     ro.vendor.audio.sdk.fluencetype=fluence \
@@ -49,8 +50,7 @@ PRODUCT_PROPERTY_OVERRIDES += \
 
 # RIL
 PRODUCT_PROPERTY_OVERRIDES += \
-    rild.libpath=/vendor/lib/libril-qc-qmi-1.so \
-    ro.com.android.mobiledata=false \
+    vendor.rild.libpath=/vendor/lib/libril-qc-qmi-1.so \
     persist.radio.add_power_save=1 \
     persist.radio.apm_sim_not_pwdn=1 \
     persist.radio.no_wait_for_card=1
@@ -58,6 +58,9 @@ PRODUCT_PROPERTY_OVERRIDES += \
 # Wifi
 PRODUCT_PROPERTY_OVERRIDES += \
     wifi.interface=wlan0
+
+# Linux 3.4 on jflte has no eBPF map syscalls required by Android 16.
+PRODUCT_SYSTEM_PROPERTIES += ro.s4.legacy_kernel=true
 
 # Charger
 PRODUCT_PRODUCT_PROPERTIES += \

@@ -36,9 +36,10 @@ on fs
     mount functionfs adb /dev/usb-ffs/adb uid=2000,gid=2000
     write /sys/class/android_usb/android0/f_ffs/aliases adb
 
-# Allow authorized ADB capture before the Android framework selects a USB mode.
+# Keep ADB available throughout bring-up on userdebug boot-diag builds.
 on boot && property:ro.boot.s4_bootdiag=1
-    setprop sys.usb.config adb
+    setprop persist.sys.usb.config mtp,adb
+    setprop sys.usb.config mtp,adb
 
 on property:sys.usb.config=adb
     write /sys/class/android_usb/android0/enable 0

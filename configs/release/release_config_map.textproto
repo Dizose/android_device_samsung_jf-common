@@ -1,0 +1,8 @@
+# Loaded only by products that inherit jf-common.mk. Keep this below configs/
+# so build/make/core/release_config.mk does not auto-discover it for all devices.
+default_containers: "system"
+
+release_config {
+    name: "bp4a"
+    flag_value_files: "release_configs/bp4a.textproto"
+}
