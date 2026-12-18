@@ -1,0 +1,16 @@
+# Wi-Fi on the mainline kernel (installed by mainline/mainline.mk).
+#
+# brcmfmac is loaded by ueventd (modalias_handling, mainline/ueventd.rc) and
+# creates wlan0 on its own. There is no Wi-Fi vendor HAL: the framework
+# finds no android.hardware.wifi and uses wlan0 (wifi.interface) directly
+# through wificond and wpa_supplicant (nl80211).
+
+# MAC address from /efs; waits for wlan0 in the background.
+on post-fs
+    start vendor.jf_wifi_mac
+
+service vendor.jf_wifi_mac /system/bin/sh /vendor/bin/jf-wifi-mac.sh
+    user root
+    group root system wifi
+    oneshot
+    disabled

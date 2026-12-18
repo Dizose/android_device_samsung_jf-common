@@ -1,2 +1,4 @@
 .DS_Store
 *.swp
+# Proprietary Samsung blob, extracted by firmware/extract-ice4.py
+mainline/firmware/samsung/ice4.bin

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Galaxy S4 (jflte), mainline kernel: framework settings that differ from the
+  3.4 kernel build (jf-common/overlay).
+-->
+<resources>
+    <!-- The 3.5 mm jack is an ASoC jack ("Headphone Jack" of the
+         apq8064-tabla card): it reports SW_HEADPHONE_INSERT through an input
+         device. There is no h2w switch class on the mainline kernel. -->
+    <bool name="config_useDevInputEventForAudioJack">true</bool>
+</resources>
