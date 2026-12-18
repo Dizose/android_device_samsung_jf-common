@@ -10,3 +10,23 @@ index 2eed822b2b..fd72cf6189 100644
      sdk_version: "current",
      srcs: [
          "modules/skcms/skcms.cc",
+diff --git a/src/gpu/ganesh/gl/GrGLCaps.cpp b/src/gpu/ganesh/gl/GrGLCaps.cpp
+index dd3318ef01..6f5b32b342 100644
+--- a/src/gpu/ganesh/gl/GrGLCaps.cpp
++++ b/src/gpu/ganesh/gl/GrGLCaps.cpp
+@@ -1089,6 +1089,15 @@ void GrGLCaps::initGLSL(const GrGLContextInfo& ctxInfo, const GrGLInterface* gli
+             // At least one driver has been found that has this extension without the "GL_" prefix.
+             shaderCaps->fExternalTextureSupport = true;
+             shaderCaps->fExternalTextureExtensionString = "GL_OES_EGL_image_external_essl3";
++        } else if (ctxInfo.renderer() == GrGLRenderer::kAdreno3xx) {
++            // Legacy Adreno 3xx drivers (e.g. Adreno 320, V@127 on the Galaxy S4) report
++            // ES 3.0 without the _essl3 extension, reject shaders that name it, but accept
++            // samplerExternalOES in #version 300 es with only the ES2 extension. Enable it here
++            // rather than in applyDriverCorrectnessWorkarounds(): SurfaceFlinger disables those
++            // workarounds, and without external textures it binds YUV buffers to
++            // GL_TEXTURE_2D, which fails with GL_INVALID_OPERATION and aborts SurfaceFlinger.
++            shaderCaps->fExternalTextureSupport = true;
++            shaderCaps->fExternalTextureExtensionString = "GL_OES_EGL_image_external";
+         }
+     }
+ 
