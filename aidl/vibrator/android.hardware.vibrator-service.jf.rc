@@ -2,4 +2,5 @@ service vendor.vibrator-hal-jf /vendor/bin/hw/android.hardware.vibrator-service.
     interface aidl android.hardware.vibrator.IVibrator/default
     class hal
     user system
-    group system
+    # input: /dev/input/event* of the force feedback device (mainline)
+    group system input

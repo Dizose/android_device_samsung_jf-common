@@ -52,6 +52,16 @@ public:
     ndk::ScopedAStatus composePwle(const std::vector<PrimitivePwle> &composite, const std::shared_ptr<IVibratorCallback> &callback) override;
 
 private:
+    // Linux input force feedback (mainline: max77693-haptic, FF_RUMBLE).
+    // Without one, the Samsung 3.4 timed_output node is used.
+    bool openFfDevice();
+    bool ffPlay(int32_t timeoutMs);
+    bool ffStop();
+    void completeLater(int32_t timeoutMs, const std::shared_ptr<IVibratorCallback>& callback);
+
+    int mFfFd = -1;
+    int16_t mFfEffectId = -1;
+    uint16_t mFfMagnitude = 0xffff;
 };
 
 } // namespace vibrator
