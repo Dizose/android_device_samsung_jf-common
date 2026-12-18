@@ -73,5 +73,18 @@ The AOSP fixes are in `patches/mainline/`.
   (manifest_legacy_bluetooth.xml) stay on the 3.4 build only.
   Known gap: the BD address from /efs/bluetooth/bt_addr is not applied yet.
 
+- Lights: LineageOS AIDL lights HAL (`android.hardware.light-service.lineage`)
+  on the LED class (an30259a `red/green/blue:status`) and the panel
+  backlight (scanned in /sys/class/backlight). HIDL light 2.0 and
+  lights.msm8960 stay on the 3.4 build (manifest_legacy_kernel.xml).
+  init hands the LED from the kernel boot-progress triggers to the HAL at
+  sys.boot_completed. Known gap: the touchkey backlight LED is called
+  `tm2-touchkey`, which the HAL does not look for.
+- Vibrator: the jf HAL uses input force feedback (max77693-haptic,
+  FF_RUMBLE) when there is such a device, with amplitude control and
+  click/tick effects; timed_output stays for 3.4.
+- Battery: the AOSP health HAL (already installed) reads the power_supply
+  class (max17040 fuel gauge, max77693 charger); nothing to change.
+
 Check on the phone: `lsmod`, `dmesg | grep -iE 'brcmfmac|Bluetooth|hci'`,
 `ls /sys/class/net /sys/class/bluetooth`.

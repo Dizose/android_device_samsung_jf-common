@@ -231,11 +231,13 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     android.hardware.gatekeeper@1.0-service.software
 
-# Lights
+# Lights (mainline.mk: LineageOS AIDL lights HAL on the LED class)
+ifneq ($(JF_MAINLINE_KERNEL),true)
 PRODUCT_PACKAGES += \
     android.hardware.light@2.0-impl \
     android.hardware.light@2.0-service \
     lights.msm8960
+endif
 
 # LiveDisplay
 PRODUCT_PACKAGES += \

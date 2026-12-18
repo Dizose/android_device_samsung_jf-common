@@ -1,0 +1,28 @@
+<!--
+    HALs of the Samsung 3.4 kernel build only. The mainline kernel build uses
+    standard AIDL HALs instead, whose VINTF fragments come with the packages:
+    - Bluetooth: HIDL 1.1 + libbt-vendor driving the BCM4335 UART
+      (mainline: hci_uart in the kernel, AIDL default HAL).
+    - Lights: HIDL 2.0 + lights.msm8960 on the 3.4 LED nodes
+      (mainline: LED class / backlight class, LineageOS AIDL lights HAL).
+-->
+<manifest version="1.0" type="device">
+    <hal format="hidl">
+        <name>android.hardware.bluetooth</name>
+        <transport>hwbinder</transport>
+        <version>1.1</version>
+        <interface>
+            <name>IBluetoothHci</name>
+            <instance>default</instance>
+        </interface>
+    </hal>
+    <hal format="hidl">
+        <name>android.hardware.light</name>
+        <transport>hwbinder</transport>
+        <version>2.0</version>
+        <interface>
+            <name>ILight</name>
+            <instance>default</instance>
+        </interface>
+    </hal>
+</manifest>

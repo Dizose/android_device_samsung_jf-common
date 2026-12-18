@@ -32,6 +32,11 @@ PRODUCT_VENDOR_PROPERTIES += \
 PRODUCT_PACKAGES += \
     android.hardware.bluetooth-service.default
 
+# Lights: notification LED and backlight through the LED and backlight
+# classes (LineageOS generic AIDL HAL).
+PRODUCT_PACKAGES += \
+    android.hardware.light-service.lineage
+
 PRODUCT_PACKAGES += \
     audio.primary.default
 

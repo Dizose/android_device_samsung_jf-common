@@ -131,7 +131,7 @@ TARGET_NO_RPC := true
 TARGET_SPECIFIC_HEADER_PATH += $(COMMON_PATH)/include
 
 # Manifests
-DEVICE_MANIFEST_FILE := $(COMMON_PATH)/manifest.xml $(COMMON_PATH)/manifest_legacy_graphics.xml $(COMMON_PATH)/manifest_legacy_bluetooth.xml
+DEVICE_MANIFEST_FILE := $(COMMON_PATH)/manifest.xml $(COMMON_PATH)/manifest_legacy_graphics.xml $(COMMON_PATH)/manifest_legacy_kernel.xml
 DEVICE_MATRIX_FILE := $(COMMON_PATH)/compatibility_matrix.xml
 DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE := $(COMMON_PATH)/framework_compatibility_matrix.xml
 

@@ -46,7 +46,7 @@ BOARD_MESA3D_GALLIUM_DRIVERS := freedreno
 BOARD_MESA3D_VULKAN_DRIVERS :=
 
 # VINTF: no HIDL graphics/memtrack HALs (manifest_legacy_graphics.xml) and
-# no HIDL Bluetooth (manifest_legacy_bluetooth.xml).
+# no HIDL Bluetooth and lights (manifest_legacy_kernel.xml).
 DEVICE_MANIFEST_FILE := $(COMMON_PATH)/manifest.xml
 
 # SELinux labels for Mesa, minigbm and drm_hwcomposer.
@@ -66,3 +66,8 @@ WIFI_DRIVER_FW_PATH_STA :=
 WIFI_DRIVER_FW_PATH_AP :=
 WIFI_DRIVER_MODULE_PATH :=
 WIFI_DRIVER_MODULE_NAME :=
+
+# Lights: the LineageOS AIDL HAL finds the an30259a notification LED
+# (red/green/blue:status) by name. The magna panel registers its backlight
+# under its DSI device name, so let the HAL scan /sys/class/backlight.
+$(call soong_config_set_bool,lineagelight,scan_for_backlight_devices,true)

@@ -99,3 +99,12 @@ service vendor.jf_bootlog /system/bin/sh /vendor/bin/jf-bootlog.sh
     group root
     oneshot
     disabled
+
+# The kernel uses the notification LED to show boot progress (green
+# heartbeat, red panic, blue eMMC). Hand it to the lights HAL once Android
+# is up; a kernel panic still lights it red.
+on property:sys.boot_completed=1
+    write /sys/class/leds/green:status/trigger none
+    write /sys/class/leds/blue:status/trigger none
+    write /sys/class/leds/green:status/brightness 0
+    write /sys/class/leds/blue:status/brightness 0
