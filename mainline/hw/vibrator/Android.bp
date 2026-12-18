@@ -1,0 +1,30 @@
+// Galaxy S4 (jflte), mainline kernel: hardware layer for the vibration motor
+// (input force feedback). No binder or HAL interfaces here; mainline/hal/vibrator
+// uses it.
+
+cc_library_static {
+    name: "libjfvibratorhw",
+    vendor: true,
+    srcs: ["FfVibrator.cpp"],
+    export_include_dirs: ["include"],
+    shared_libs: ["libbase"],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+}
+
+// Bring-up check without the framework: jfvibrator_tool [ms] [amplitude].
+cc_binary {
+    name: "jfvibrator_tool",
+    vendor: true,
+    srcs: ["tools/jfvibrator_tool.cpp"],
+    static_libs: ["libjfvibratorhw"],
+    shared_libs: ["libbase"],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+}

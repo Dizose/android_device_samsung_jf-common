@@ -1,0 +1,25 @@
+// Galaxy S4 (jflte), mainline kernel: AIDL vibrator HAL. The Android
+// interface side only; the motor is driven by mainline/hw/vibrator.
+
+cc_binary {
+    name: "android.hardware.vibrator-service.jf-mainline",
+    vendor: true,
+    relative_install_path: "hw",
+    srcs: [
+        "Vibrator.cpp",
+        "main.cpp",
+    ],
+    static_libs: ["libjfvibratorhw"],
+    shared_libs: [
+        "android.hardware.vibrator-V3-ndk",
+        "libbase",
+        "libbinder_ndk",
+    ],
+    init_rc: ["android.hardware.vibrator-service.jf-mainline.rc"],
+    vintf_fragments: ["android.hardware.vibrator-service.jf-mainline.xml"],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+}
