@@ -61,8 +61,9 @@ The AOSP fixes are in `patches/mainline/`.
   `brcmfmac4335-sdio.samsung,jflte.txt` (nvram_net.txt) and
   `BCM4335{A0,B0,C0}.hcd` (bcm4335.hcd).
 
-- Wi-Fi on brcmfmac with the standard nl80211 path: `BOARD_WLAN_DEVICE :=
-  brcmfmac` selects the fallback legacy Wi-Fi HAL, no bcmdhd private
+- Wi-Fi on brcmfmac with the standard nl80211 path: an empty
+  `BOARD_WLAN_DEVICE` selects the fallback legacy Wi-Fi HAL ("brcmfmac" is
+  not an allowed value of the Soong variable and stopped the build), no bcmdhd private
   driver commands, no dhd firmware_path switching, nothing to insmod.
   Known gap: brcmfmac takes the MAC address from nvram, not from
   /efs/wifi/.mac.info.
@@ -80,11 +81,51 @@ The AOSP fixes are in `patches/mainline/`.
   init hands the LED from the kernel boot-progress triggers to the HAL at
   sys.boot_completed. Known gap: the touchkey backlight LED is called
   `tm2-touchkey`, which the HAL does not look for.
-- Vibrator: the jf HAL uses input force feedback (max77693-haptic,
-  FF_RUMBLE) when there is such a device, with amplitude control and
-  click/tick effects; timed_output stays for 3.4.
+- Vibrator: the 3.4 jf HAL can use input force feedback too, but the
+  mainline build installs its own HAL (hal/vibrator over hw/vibrator,
+  IVibrator V3) on max77693-haptic, see below.
 - Battery: the AOSP health HAL (already installed) reads the power_supply
   class (max17040 fuel gauge, max77693 charger); nothing to change.
 
 Check on the phone: `lsmod`, `dmesg | grep -iE 'brcmfmac|Bluetooth|hci'`,
 `ls /sys/class/net /sys/class/bluetooth`.
+
+## Next build (not tested yet): AIDL-only HALs for Android 16 and 17
+
+- VINTF target level 202504 (Android 16) with no HIDL; this also passes the
+  Android 17 matrix (202604). `mainline/manifest.xml` and
+  `compatibility_matrix.xml` are empty, every HAL brings its own VINTF
+  fragment. Layers: kernel -> `hw/` libraries (no binder) -> thin `hal/`
+  AIDL adapters -> `config/` (see ARCHITECTURE.md).
+- The HIDL HALs of the 3.4 build are left out of the mainline build, and
+  so are the HIDL OMX and CAS 1.2 that base_vendor.mk adds for old shipping
+  API levels.
+- Installed instead:
+
+| HAL | Implementation |
+|---|---|
+| audio.core | ours: `hal/audio` over `hw/audio` (tinyalsa, apq8064-tabla) |
+| vibrator V3 | ours: `hal/vibrator` over `hw/vibrator` (input FF) |
+| bluetooth | AOSP default (HCI user channel) |
+| light | LineageOS (LED and backlight classes) |
+| power, usb | AOSP example |
+| keymint, gatekeeper | AOSP non-secure (software, no TrustZone) |
+| drm | ClearKey |
+| health | AOSP (power_supply class) |
+| wifi | fallback legacy HAL, wpa_supplicant/hostapd over nl80211 |
+
+- Telephony is off: rild.jf declares radio AIDL 1, Android 16 needs 3+.
+- Not there yet: sensors, camera, GNSS, NFC, thermal.
+- Moving from Keymaster to KeyMint invalidates keys stored on /data:
+  format data when flashing over an older mainline build.
+- `m check-vintf-all` passes.
+
+## Kernel (not tested yet)
+
+- The A320 GPU stays powered while the screen is off; the collapse is only
+  allowed with `msm.a320_screen_off_collapse=1` (both hangs so far came
+  after the screen had been off).
+- `unclean-reset-mode = "recovery"`: after a watchdog or lockup-panic
+  reset the phone boots into TWRP instead of the hung system.
+- Panic on soft and hard lockups, modules not compressed.
+- /efs is no longer mounted twice (EBUSY).
