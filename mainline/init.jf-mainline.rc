@@ -44,6 +44,15 @@ on property:init.svc.vendor.kickstart=running
 on property:init.svc.vendor.insmod_sh=running
     stop vendor.insmod_sh
 
+# Hardware watchdog (qcom-wdt, KPSS): if the whole SoC freezes, it resets
+# the board after 30 s instead of hanging on a black screen until the
+# buttons are pressed.
+service watchdogd /system/bin/watchdogd 10 20
+    class core
+    user root
+    group root
+    seclabel u:r:watchdogd:s0
+
 # adb over the configfs USB gadget: mainline has no /sys/class/android_usb,
 # so the triggers in init.qcom.usb.rc only fail. Same setup as the v11 zip.
 on early-boot
