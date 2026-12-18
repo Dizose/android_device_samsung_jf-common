@@ -101,11 +101,17 @@ PRODUCT_PACKAGES += \
     android.hardware.audio@6.0-impl \
     android.hardware.audio.service \
     android.hardware.audio.effect@6.0-impl \
-    audio.primary.msm8960 \
     audio.r_submix.default \
     audio.usb.default \
     libaudio-resampler \
     libqcomvoiceprocessing
+
+# Needs the msm audio headers of the 3.4 kernel; mainline/mainline.mk has
+# the replacement.
+ifneq ($(JF_MAINLINE_KERNEL),true)
+PRODUCT_PACKAGES += \
+    audio.primary.msm8960
+endif
 
 # Audio configuration
 PRODUCT_COPY_FILES += \
@@ -254,16 +260,23 @@ PRODUCT_COPY_FILES += \
 
 # OMX
 PRODUCT_PACKAGES += \
-    libc2dcolorconvert \
     libmm-omxcore \
     libOmxCore \
+    libstagefrighthw
+
+# The Qualcomm OMX components drive /dev/msm_vidc_* and the qdsp6 audio
+# encoders of the 3.4 kernel and need its msm headers (msm_vidc_dec.h,
+# msm_audio.h, msm_kgsl.h). Mainline has a V4L2 codec driver instead.
+ifneq ($(JF_MAINLINE_KERNEL),true)
+PRODUCT_PACKAGES += \
+    libc2dcolorconvert \
     libOmxVdec \
     libOmxVenc \
     libOmxAacEnc \
     libOmxAmrEnc \
     libOmxEvrcEnc \
-    libOmxQcelp13Enc \
-    libstagefrighthw
+    libOmxQcelp13Enc
+endif
 
 # Power
 PRODUCT_PACKAGES += \

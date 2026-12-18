@@ -22,15 +22,35 @@ PRODUCT_PACKAGES += \
 PRODUCT_VENDOR_PROPERTIES += \
     ro.hardware.egl=mesa
 
+# Audio: audio.primary.msm8960 needs the msm headers of the 3.4 kernel
+# (msm_audio_acdb.h, voice_params.h) and is left out in jf-common.mk. Until
+# there is an audio HAL for the mainline wcd9310 card, the libhardware stub
+# keeps audioserver and the audio policy running (no sound).
+PRODUCT_PACKAGES += \
+    audio.primary.default
+
+# apexd waits 1 s for each APEX dm-verity device by default. On the v11 test
+# boot the conscrypt and media APEXes missed that, zygote then failed with
+# NoClassDefFoundError. Give it 5 s.
+PRODUCT_VENDOR_PROPERTIES += \
+    apexd.config.dm_create.timeout=5000
+
 # fstab with /dev/block/by-name (mainline device names).
 PRODUCT_COPY_FILES += \
     $(MAINLINE_PATH)/fstab.qcom:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.qcom \
     $(MAINLINE_PATH)/fstab.ramdisk:$(TARGET_COPY_OUT_RAMDISK)/fstab.qcom \
-    $(MAINLINE_PATH)/init.jf-mainline.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.jf-mainline.rc
+    $(MAINLINE_PATH)/init.jf-mainline.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.jf-mainline.rc \
+    $(MAINLINE_PATH)/jf-bootlog.sh:$(TARGET_COPY_OUT_VENDOR)/bin/jf-bootlog.sh
 
-# The legacy-kernel workarounds in patches/ stay off; BPF, userfaultfd and
-# cgroup v2 are real on mainline. NetBpfLoad needs this to accept a 32-bit
-# Arm kernel (patches/mainline/packages_modules_Connectivity.patch).
+# The legacy-kernel workarounds in patches/ (no-op BPF maps for netd,
+# system_server, lmkd, gpuservice) stay on for now: init still mounts the
+# cgroup v1 hierarchies of the 3.4 setup, so netd turns BPF off ("cgroup v2
+# is unavailable") and real BPF maps would not be there. The v11 test ran the
+# 3.4 ROM on Linux 7.2 like this and netd and zygote came up. Both values sit
+# in /system/build.prop and can be changed from TWRP. For real eBPF: cgroup
+# v2, ro.s4.legacy_kernel=false and
+# patches/mainline/packages_modules_Connectivity.patch (32-bit Arm kernel in
+# NetBpfLoad, gated by ro.s4.mainline_kernel).
 PRODUCT_SYSTEM_PROPERTIES += \
-    ro.s4.legacy_kernel=false \
+    ro.s4.legacy_kernel=true \
     ro.s4.mainline_kernel=true

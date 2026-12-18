@@ -14,7 +14,9 @@ TARGET_KERNEL_SOURCE := kernel/samsung/jf-mainline
 TARGET_KERNEL_CONFIG := qcom-apq8064_defconfig jflte_android.config
 TARGET_KERNEL_RECOVERY_CONFIG :=
 TARGET_KERNEL_CLANG_COMPILE := true
-TARGET_KERNEL_ADDITIONAL_FLAGS := LLVM=1 LLVM_IAS=1
+# The kernel is XZ-compressed to fit the 10 MiB boot partition; the xz in
+# prebuilts/build-tools has no ARM filter, so use the one of the host.
+TARGET_KERNEL_ADDITIONAL_FLAGS := LLVM=1 LLVM_IAS=1 XZ=/usr/bin/xz
 
 # The Samsung aboot has no device tree support: append the DTB to zImage.
 BOARD_KERNEL_IMAGE_NAME := zImage
@@ -22,12 +24,15 @@ BOARD_KERNEL_APPEND_DTBS := qcom/qcom-apq8064-samsung-jflte.dtb
 
 # Mainline calls the eMMC controller soc/12400000.mmc; init uses this to
 # create /dev/block/by-name. No msm_rtb / ehci-hcd options on mainline.
+# The kernel loads firmware itself (no usermode helper): the Adreno
+# a300_pm4/a300_pfp files and the rest are in /vendor/firmware.
 BOARD_KERNEL_CMDLINE := \
     androidboot.hardware=qcom \
     androidboot.boot_devices=soc/12400000.mmc \
     androidboot.selinux=permissive \
     console=tty0 \
-    printk.devkmsg=on
+    printk.devkmsg=on \
+    firmware_class.path=/vendor/firmware
 
 # Graphics: Mesa (freedreno, Adreno 320) built with meson in the tree.
 BOARD_MESA3D_USES_MESON_BUILD := true
