@@ -301,13 +301,19 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/s4-boot-timeout.sh:$(TARGET_COPY_OUT_VENDOR)/bin/s4-boot-timeout.sh \
     $(LOCAL_PATH)/rootdir/s4-usb-reconnect.sh:$(TARGET_COPY_OUT_VENDOR)/bin/s4-usb-reconnect.sh \
     $(LOCAL_PATH)/rootdir/vendor/bin/s4_hal_logger.sh:$(TARGET_COPY_OUT_VENDOR)/bin/s4_hal_logger.sh \
-    $(LOCAL_PATH)/rootdir/vendor/bin/s4_kernelctl.sh:$(TARGET_COPY_OUT_VENDOR)/bin/s4_kernelctl.sh \
-    $(LOCAL_PATH)/rootdir/ueventd.qcom.rc:$(TARGET_COPY_OUT_VENDOR)/ueventd.rc
+    $(LOCAL_PATH)/rootdir/vendor/bin/s4_kernelctl.sh:$(TARGET_COPY_OUT_VENDOR)/bin/s4_kernelctl.sh
 
 # Kernel Modules
 PRODUCT_COPY_FILES += \
-    $(LOCAL_PATH)/rootdir/init.insmod.sh:$(TARGET_COPY_OUT_VENDOR)/bin/init.insmod.sh \
+    $(LOCAL_PATH)/rootdir/init.insmod.sh:$(TARGET_COPY_OUT_VENDOR)/bin/init.insmod.sh
+
+# The 3.4 kernel's device nodes and /system/lib/modules list; mainline.mk
+# has a ueventd.rc that loads modules by modalias and an empty insmod list.
+ifneq ($(JF_MAINLINE_KERNEL),true)
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/rootdir/ueventd.qcom.rc:$(TARGET_COPY_OUT_VENDOR)/ueventd.rc \
     $(LOCAL_PATH)/configs/init.insmod.cfg:$(TARGET_COPY_OUT_VENDOR)/etc/init.insmod.cfg
+endif
 
 # Health HAL
 PRODUCT_PACKAGES += \

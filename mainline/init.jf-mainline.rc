@@ -14,6 +14,12 @@ on early-init
 on init
     symlink /dev/block/platform/soc/12400000.mmc /dev/block/platform/msm_sdcc.1
 
+# Kernel modules: ueventd loads the drivers of the devices in the device
+# tree by modalias (mainline/ueventd.rc). The few modules no device asks
+# for (BOARD_VENDOR_KERNEL_MODULES_LOAD) are loaded here, as on GKI devices.
+on early-init
+    exec_background u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -s -d /vendor/lib/modules --all=modules.load
+
 # init.qcom.rc still starts the Qualcomm daemons of the 3.4 kernel. Their
 # device nodes (/dev/kgsl-*, /dev/smd*, /dev/msm_*, mpdecision sysfs) do not
 # exist on mainline, so they would crash and restart forever: stop them.
@@ -41,8 +47,6 @@ on property:init.svc.vendor.irsc_util=running
 on property:init.svc.vendor.kickstart=running
     stop vendor.kickstart
 
-on property:init.svc.vendor.insmod_sh=running
-    stop vendor.insmod_sh
 
 # Hardware watchdog (qcom-wdt, KPSS): if the whole SoC freezes, it resets
 # the board after 30 s instead of hanging on a black screen until the

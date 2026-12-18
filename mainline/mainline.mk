@@ -40,7 +40,9 @@ PRODUCT_COPY_FILES += \
     $(MAINLINE_PATH)/fstab.qcom:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.qcom \
     $(MAINLINE_PATH)/fstab.ramdisk:$(TARGET_COPY_OUT_RAMDISK)/fstab.qcom \
     $(MAINLINE_PATH)/init.jf-mainline.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.jf-mainline.rc \
-    $(MAINLINE_PATH)/jf-bootlog.sh:$(TARGET_COPY_OUT_VENDOR)/bin/jf-bootlog.sh
+    $(MAINLINE_PATH)/jf-bootlog.sh:$(TARGET_COPY_OUT_VENDOR)/bin/jf-bootlog.sh \
+    $(MAINLINE_PATH)/ueventd.rc:$(TARGET_COPY_OUT_VENDOR)/etc/ueventd.rc \
+    $(MAINLINE_PATH)/init.insmod.cfg:$(TARGET_COPY_OUT_VENDOR)/etc/init.insmod.cfg
 
 # The legacy-kernel workarounds in patches/ (no-op BPF maps for netd,
 # system_server, lmkd, gpuservice) stay on for now: init still mounts the

@@ -42,3 +42,24 @@ The AOSP fixes are in `patches/mainline/`.
   - Diagnosis is in the next build (not tested yet): panic on soft and hard
     lockups (log in ramoops) and watchdogd for the KPSS hardware watchdog.
 - Boots are slow: frames of 1–4 s at startup.
+
+## Next build (not tested yet): kernel modules the Android way
+
+- `/vendor/etc/ueventd.rc` (mainline/ueventd.rc) with `modalias_handling
+  enabled`: ueventd loads the driver of every DT device from
+  /vendor/lib/modules (modules.alias, modules.dep from the kernel build), as
+  on GKI devices. It also sets the nodes for V4L2, IIO, rfkill and the LED
+  and backlight sysfs files that the standard HALs use. The 3.4
+  ueventd.qcom.rc is not installed on mainline any more.
+- Modules without a device (`BOARD_VENDOR_KERNEL_MODULES_LOAD`, now only
+  `dummy` for netd's dummy0) are loaded at early-init with
+  `modprobe -a -d /vendor/lib/modules --all=modules.load`.
+- init.insmod.cfg is empty on mainline: init.insmod.sh only sets
+  vendor.all.modules.ready, so early-boot no longer waits for it.
+- Broadcom firmware under the mainline names in /vendor/firmware/brcm:
+  `brcmfmac4335-sdio.bin` (bcmdhd_sta.bin),
+  `brcmfmac4335-sdio.samsung,jflte.txt` (nvram_net.txt) and
+  `BCM4335{A0,B0,C0}.hcd` (bcm4335.hcd).
+
+Check on the phone: `lsmod`, `dmesg | grep -iE 'brcmfmac|Bluetooth|hci'`,
+`ls /sys/class/net /sys/class/bluetooth`.

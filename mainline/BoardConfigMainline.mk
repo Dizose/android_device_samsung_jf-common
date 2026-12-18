@@ -34,6 +34,12 @@ BOARD_KERNEL_CMDLINE := \
     printk.devkmsg=on \
     firmware_class.path=/vendor/firmware
 
+# Kernel modules go to /vendor/lib/modules. ueventd loads the drivers of
+# the devices in the DT by modalias; these have no device to ask for them
+# and are loaded by init.jf-mainline.rc (modprobe --all=modules.load).
+# dummy: netd sets up dummy0.
+BOARD_VENDOR_KERNEL_MODULES_LOAD := dummy
+
 # Graphics: Mesa (freedreno, Adreno 320) built with meson in the tree.
 BOARD_MESA3D_USES_MESON_BUILD := true
 BOARD_MESA3D_GALLIUM_DRIVERS := freedreno

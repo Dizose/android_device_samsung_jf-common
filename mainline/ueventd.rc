@@ -1,0 +1,36 @@
+# ueventd for the mainline Linux kernel (replaces rootdir/ueventd.qcom.rc,
+# whose nodes belong to the Samsung 3.4 kernel).
+#
+# Kernel modules: the build installs them in /vendor/lib/modules with
+# modules.alias and modules.dep (vendor/lineage kernel.mk). With modalias
+# handling, ueventd loads the driver of every device the device tree
+# describes (brcmfmac, hci_uart, the sound card, camss, ...) during coldboot
+# and on hotplug, like on GKI devices. Modules without a device are listed
+# in modules.load and loaded from init.jf-mainline.rc.
+modalias_handling enabled
+
+# The kernel loads firmware itself from firmware_class.path=/vendor/firmware
+# (no usermode helper); this only covers a helper fallback.
+firmware_directories /vendor/firmware/
+
+# Bluetooth (AIDL HAL over the HCI user channel)
+/dev/rfkill               0660   bluetooth  bluetooth
+
+# Camera and video codec (V4L2: msm8960-camss, m10mo, s5k6b2yx, vidc)
+/dev/video*               0660   system     camera
+/dev/media*               0660   system     camera
+/dev/v4l-subdev*          0660   system     camera
+
+# Sensors (IIO: SSP sensorhub, TSL2772 light/proximity)
+/dev/iio:device*          0660   system     system
+/sys/bus/iio/devices/iio:device*    buffer/enable             0664  system  system
+/sys/bus/iio/devices/iio:device*    buffer/length             0664  system  system
+/sys/bus/iio/devices/iio:device*    sampling_frequency        0664  system  system
+/sys/bus/iio/devices/iio:device*    scan_elements/*_en        0664  system  system
+/sys/bus/iio/devices/iio:device*    in_*_sampling_frequency   0664  system  system
+
+# Lights (LED class: an30259a notification LED, max77693 flash; backlight)
+/sys/class/leds/*         brightness       0664  system  system
+/sys/class/leds/*         trigger          0664  system  system
+/sys/class/leds/*         pattern          0664  system  system
+/sys/class/backlight/*    brightness       0664  system  system

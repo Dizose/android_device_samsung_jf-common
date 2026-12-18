@@ -89,6 +89,21 @@ $(shell mkdir -p $(TARGET_OUT_VENDOR)/firmware/wcd9310; \
 	ln -sf /data/misc/audio/mbhc.bin \
 		$(TARGET_OUT_VENDOR)/firmware/wcd9310/wcd9310_mbhc.bin)
 
+# Mainline kernel: brcmfmac and btbcm look for the Broadcom firmware under
+# their own names in firmware_class.path (/vendor/firmware). Point them at
+# the blobs the 3.4 drivers (bcmdhd, brcm_patchram) used.
+ifeq ($(JF_MAINLINE_KERNEL),true)
+$(shell mkdir -p $(TARGET_OUT_VENDOR)/firmware/brcm; \
+	ln -sf /vendor/etc/wifi/bcmdhd_sta.bin \
+		$(TARGET_OUT_VENDOR)/firmware/brcm/brcmfmac4335-sdio.bin; \
+	ln -sf /vendor/etc/wifi/nvram_net.txt \
+		$(TARGET_OUT_VENDOR)/firmware/brcm/brcmfmac4335-sdio.samsung,jflte.txt; \
+	for chip in BCM4335A0 BCM4335B0 BCM4335C0; do \
+		ln -sf /vendor/firmware/bcm4335.hcd \
+			$(TARGET_OUT_VENDOR)/firmware/brcm/$$chip.hcd; \
+	done)
+endif
+
 endif
 endif
 endif
