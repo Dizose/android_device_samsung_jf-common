@@ -45,7 +45,8 @@ BOARD_MESA3D_USES_MESON_BUILD := true
 BOARD_MESA3D_GALLIUM_DRIVERS := freedreno
 BOARD_MESA3D_VULKAN_DRIVERS :=
 
-# VINTF: no HIDL graphics/memtrack HALs (manifest_legacy_graphics.xml).
+# VINTF: no HIDL graphics/memtrack HALs (manifest_legacy_graphics.xml) and
+# no HIDL Bluetooth (manifest_legacy_bluetooth.xml).
 DEVICE_MANIFEST_FILE := $(COMMON_PATH)/manifest.xml
 
 # SELinux labels for Mesa, minigbm and drm_hwcomposer.

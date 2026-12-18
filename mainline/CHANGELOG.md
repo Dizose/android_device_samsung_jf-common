@@ -67,5 +67,11 @@ The AOSP fixes are in `patches/mainline/`.
   Known gap: brcmfmac takes the MAC address from nvram, not from
   /efs/wifi/.mac.info.
 
+- Bluetooth through the kernel: hci_uart (serdev) + btbcm bring up hci0,
+  the AOSP AIDL HAL `android.hardware.bluetooth-service.default` passes it
+  to the stack over the HCI user channel. libbt-vendor and the HIDL 1.1 HAL
+  (manifest_legacy_bluetooth.xml) stay on the 3.4 build only.
+  Known gap: the BD address from /efs/bluetooth/bt_addr is not applied yet.
+
 Check on the phone: `lsmod`, `dmesg | grep -iE 'brcmfmac|Bluetooth|hci'`,
 `ls /sys/class/net /sys/class/bluetooth`.

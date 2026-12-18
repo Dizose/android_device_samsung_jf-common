@@ -141,9 +141,13 @@ endif
 
 # BCM4335 requires libbt-vendor power, UART and firmware initialization.
 # The framework supports HIDL 1.1 through its legacy HCI backend.
+# On mainline the kernel owns the UART (hci_uart + btbcm): mainline.mk
+# installs the AIDL HAL instead.
+ifneq ($(JF_MAINLINE_KERNEL),true)
 PRODUCT_PACKAGES += \
     android.hardware.bluetooth@1.1-service \
     libbt-vendor
+endif
 
 # Camera
 # Android 12+ cameraserver only accepts HAL3 devices. camera.msm8960 is the

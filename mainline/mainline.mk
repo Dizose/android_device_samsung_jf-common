@@ -26,6 +26,12 @@ PRODUCT_VENDOR_PROPERTIES += \
 # (msm_audio_acdb.h, voice_params.h) and is left out in jf-common.mk. Until
 # there is an audio HAL for the mainline wcd9310 card, the libhardware stub
 # keeps audioserver and the audio policy running (no sound).
+# Bluetooth: the kernel brings up the BCM4335 (hci_uart serdev + btbcm,
+# firmware brcm/BCM4335*.hcd) as hci0. The AOSP default AIDL HAL hands it
+# to the Android stack through the HCI user channel.
+PRODUCT_PACKAGES += \
+    android.hardware.bluetooth-service.default
+
 PRODUCT_PACKAGES += \
     audio.primary.default
 
