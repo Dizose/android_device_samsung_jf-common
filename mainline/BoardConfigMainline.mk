@@ -45,9 +45,9 @@ BOARD_MESA3D_USES_MESON_BUILD := true
 BOARD_MESA3D_GALLIUM_DRIVERS := freedreno
 BOARD_MESA3D_VULKAN_DRIVERS :=
 
-# VINTF: no HIDL graphics/memtrack HALs (manifest_legacy_graphics.xml) and
-# no HIDL Bluetooth and lights (manifest_legacy_kernel.xml).
-DEVICE_MANIFEST_FILE := $(COMMON_PATH)/manifest.xml
+# VINTF: target level 202504, AIDL only; the HALs declare themselves.
+DEVICE_MANIFEST_FILE := $(COMMON_PATH)/mainline/manifest.xml
+DEVICE_MATRIX_FILE := $(COMMON_PATH)/mainline/compatibility_matrix.xml
 
 # SELinux labels for Mesa, minigbm and drm_hwcomposer.
 BOARD_VENDOR_SEPOLICY_DIRS += $(COMMON_PATH)/mainline/sepolicy/vendor
@@ -58,7 +58,9 @@ BOARD_VENDOR_SEPOLICY_DIRS += $(COMMON_PATH)/mainline/sepolicy/vendor
 # driver commands and vendor HAL do not exist on brcmfmac: use the plain
 # nl80211 wpa_supplicant/hostapd and the fallback legacy Wi-Fi HAL that
 # generic mainline devices use.
-BOARD_WLAN_DEVICE := brcmfmac
+# BOARD_WLAN_DEVICE is a Soong config variable with a fixed list of values
+# (no "brcmfmac"); empty selects libwifi-hal-fallback.
+BOARD_WLAN_DEVICE :=
 BOARD_HOSTAPD_PRIVATE_LIB :=
 BOARD_WPA_SUPPLICANT_PRIVATE_LIB :=
 WIFI_DRIVER_FW_PATH_PARAM :=

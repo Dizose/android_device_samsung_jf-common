@@ -1,0 +1,11 @@
+<!--
+  Galaxy S4 (jflte), mainline kernel: base VINTF manifest.
+
+  Target level 202504 (Android 16): AIDL only, no HIDL. Android 17 drops
+  FCM 5 and keeps only HIDL radio at FCM 6, so this also passes there (see
+  ARCHITECTURE.md). Every HAL declares itself through the VINTF fragment of
+  its own module (vintf_fragments), so this file stays empty: a HAL is
+  switched on or off by adding or removing its package in mainline.mk.
+-->
+<manifest version="1.0" type="device" target-level="202504">
+</manifest>

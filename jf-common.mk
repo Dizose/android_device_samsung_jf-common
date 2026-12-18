@@ -98,9 +98,6 @@ PRODUCT_ENFORCE_VINTF_MANIFEST_OVERRIDE := true
 
 # HIDL 6.0 is supported by Android 16's audio service and wraps the legacy audio module.
 PRODUCT_PACKAGES += \
-    android.hardware.audio@6.0-impl \
-    android.hardware.audio.service \
-    android.hardware.audio.effect@6.0-impl \
     audio.r_submix.default \
     audio.usb.default \
     libaudio-resampler \
@@ -110,6 +107,9 @@ PRODUCT_PACKAGES += \
 # the replacement.
 ifneq ($(JF_MAINLINE_KERNEL),true)
 PRODUCT_PACKAGES += \
+    android.hardware.audio@6.0-impl \
+    android.hardware.audio.service \
+    android.hardware.audio.effect@6.0-impl \
     audio.primary.msm8960
 endif
 
@@ -153,6 +153,7 @@ endif
 # Android 12+ cameraserver only accepts HAL3 devices. camera.msm8960 is the
 # HAL3on1 adapter (camera/hal3on1) which drives the HAL1 stack:
 # camera.legacy.msm8960 (CameraWrapper) -> camera.vendor.msm8960 (blob).
+ifneq ($(JF_MAINLINE_KERNEL),true)
 PRODUCT_PACKAGES += \
     android.hardware.camera.provider@2.4-impl \
     camera.device@3.2-impl \
@@ -162,6 +163,7 @@ PRODUCT_PACKAGES += \
     libcamera_client.jf-vendor \
     libsensorndkbridge \
     Aperture
+endif
 
 # Display (Qualcomm KGSL/MDP HALs, 3.4 kernel only; mainline uses Mesa,
 # see mainline/mainline.mk)
@@ -180,9 +182,11 @@ PRODUCT_PACKAGES += \
 endif
 
 # DRM
+ifneq ($(JF_MAINLINE_KERNEL),true)
 PRODUCT_PACKAGES += \
     android.hardware.drm@1.0-impl \
     android.hardware.drm@1.0-service
+endif
 
 # fastbootd
 PRODUCT_PACKAGES += \
@@ -201,18 +205,24 @@ endif
 # GPS/GNSS - HIDL 1.0 passthrough wrapping legacy gps.msm8960.so C HAL.
 # Android 16 at target-level=5 has no minimum GNSS HAL version requirement (cm.5.xml is kernel-only).
 # Upgrading to 2.1 service would use a mock/template impl and break real GPS.
+ifneq ($(JF_MAINLINE_KERNEL),true)
 PRODUCT_PACKAGES += \
     android.hardware.gnss@1.0-impl \
     android.hardware.gnss@1.0-service \
     gps.conf \
     gps.msm8960 \
     sap.conf
+endif
 
 # Radio: AIDL-capable libril (ril/, from cuttlefish reference-libril) + rild
 # that loads the Samsung QC RIL blob via vendor.rild.libpath.
+# Mainline: the MDM9215 is not up yet, and this rild declares radio AIDL
+# version 1, which FCM 202504 no longer accepts (needs 3+).
+ifneq ($(JF_MAINLINE_KERNEL),true)
 PRODUCT_PACKAGES += \
     libril.jf \
     rild.jf
+endif
 
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/sec_config:$(TARGET_COPY_OUT_VENDOR)/etc/sec_config
@@ -223,13 +233,17 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/keylayout/sec_touchkey.kl:$(TARGET_COPY_OUT_VENDOR)/usr/keylayout/sec_touchkey.kl
 
 # Keymaster
+ifneq ($(JF_MAINLINE_KERNEL),true)
 PRODUCT_PACKAGES += \
     android.hardware.keymaster@3.0-impl \
     android.hardware.keymaster@3.0-service
+endif
 
 # Gatekeeper
+ifneq ($(JF_MAINLINE_KERNEL),true)
 PRODUCT_PACKAGES += \
     android.hardware.gatekeeper@1.0-service.software
+endif
 
 # Lights (mainline.mk: LineageOS AIDL lights HAL on the LED class)
 ifneq ($(JF_MAINLINE_KERNEL),true)
@@ -240,8 +254,10 @@ PRODUCT_PACKAGES += \
 endif
 
 # LiveDisplay
+ifneq ($(JF_MAINLINE_KERNEL),true)
 PRODUCT_PACKAGES += \
     vendor.lineage.livedisplay-service.jf
+endif
 
 # Media
 PRODUCT_COPY_FILES += \
@@ -254,21 +270,25 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/media/media_profiles_V1_0.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_profiles_V1_0.xml
 
 # NFC packages
+ifneq ($(JF_MAINLINE_KERNEL),true)
 PRODUCT_PACKAGES += \
     android.hardware.nfc@1.0-impl \
     android.hardware.nfc@1.0-service \
     nfc_nci.msm8960 \
     NfcNci \
     Tag
+endif
 
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/libnfc-nci.conf:$(TARGET_COPY_OUT_VENDOR)/etc/libnfc-nci.conf
 
 # OMX
+ifneq ($(JF_MAINLINE_KERNEL),true)
 PRODUCT_PACKAGES += \
     libmm-omxcore \
     libOmxCore \
     libstagefrighthw
+endif
 
 # The Qualcomm OMX components drive /dev/msm_vidc_* and the qdsp6 audio
 # encoders of the 3.4 kernel and need its msm headers (msm_vidc_dec.h,
@@ -285,9 +305,11 @@ PRODUCT_PACKAGES += \
 endif
 
 # Power
+ifneq ($(JF_MAINLINE_KERNEL),true)
 PRODUCT_PACKAGES += \
     android.hardware.power@1.1-service.jf \
     S4Kernel
+endif
 # Note: do not add android.hardware.power-service.example: the framework
 # prefers AIDL IPower, so the no-op example HAL would swallow all
 # interaction/launch boost hints meant for the jf HAL.
@@ -326,17 +348,21 @@ PRODUCT_PACKAGES += \
     android.hardware.health-service.example
 
 # RenderScript
+ifneq ($(JF_MAINLINE_KERNEL),true)
 PRODUCT_PACKAGES += \
     android.hardware.renderscript@1.0-impl
+endif
 
 # Seccomp Policy
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/seccomp_policy/mediacodec.policy:$(TARGET_COPY_OUT_VENDOR)/etc/seccomp_policy/mediacodec.policy
 
 # Sensors
+ifneq ($(JF_MAINLINE_KERNEL),true)
 PRODUCT_PACKAGES += \
     android.hardware.sensors@1.0-impl.jf \
     android.hardware.sensors@1.0-service.jf
+endif
 
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/_hals.conf:$(TARGET_COPY_OUT_VENDOR)/etc/sensors/_hals.conf
@@ -353,17 +379,23 @@ PRODUCT_COPY_FILES += \
 
 ifeq ($(findstring jactivelte,$(TARGET_PRODUCT)),)
 # Touch
+ifneq ($(JF_MAINLINE_KERNEL),true)
 PRODUCT_PACKAGES += \
     vendor.lineage.touch-service.jf
 endif
+endif
 
 # USB
+ifneq ($(JF_MAINLINE_KERNEL),true)
 PRODUCT_PACKAGES += \
     android.hardware.usb@1.0-service.jf
+endif
 
 # Vibrator
+ifneq ($(JF_MAINLINE_KERNEL),true)
 PRODUCT_PACKAGES += \
     android.hardware.vibrator-service.jf
+endif
 
 # Wifi
 PRODUCT_PACKAGES += \
@@ -372,8 +404,14 @@ PRODUCT_PACKAGES += \
     hostapd \
     libwpa_client \
     wificond \
-    wpa_supplicant \
+    wpa_supplicant
+
+# The bcmdhd wpa_supplicant.conf module only exists with BOARD_WLAN_DEVICE
+# bcmdhd; mainline/wifi.mk installs the same template for brcmfmac.
+ifneq ($(JF_MAINLINE_KERNEL),true)
+PRODUCT_PACKAGES += \
     wpa_supplicant.conf
+endif
 
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/nvram_net.txt:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/nvram_net.txt \

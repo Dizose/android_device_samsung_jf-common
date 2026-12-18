@@ -1,0 +1,8 @@
+<!--
+  Galaxy S4 (jflte), mainline kernel: what the vendor side needs from the
+  framework. The HIDL framework services in ../compatibility_matrix.xml
+  (schedulerservice, sensorservice, hidl.allocator) are there for the
+  Qualcomm blobs of the 3.4 kernel, which the mainline build does not ship.
+-->
+<compatibility-matrix version="1.0" type="device">
+</compatibility-matrix>
