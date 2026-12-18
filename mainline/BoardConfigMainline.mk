@@ -50,3 +50,18 @@ DEVICE_MANIFEST_FILE := $(COMMON_PATH)/manifest.xml
 
 # SELinux labels for Mesa, minigbm and drm_hwcomposer.
 BOARD_VENDOR_SEPOLICY_DIRS += $(COMMON_PATH)/mainline/sepolicy/vendor
+
+# Wi-Fi: brcmfmac (nl80211) instead of Broadcom's bcmdhd. Nothing to
+# insmod (ueventd loads brcmfmac for the SDIO card) and no dhd
+# firmware_path parameter to switch STA/AP firmware. bcmdhd's private
+# driver commands and vendor HAL do not exist on brcmfmac: use the plain
+# nl80211 wpa_supplicant/hostapd and the fallback legacy Wi-Fi HAL that
+# generic mainline devices use.
+BOARD_WLAN_DEVICE := brcmfmac
+BOARD_HOSTAPD_PRIVATE_LIB :=
+BOARD_WPA_SUPPLICANT_PRIVATE_LIB :=
+WIFI_DRIVER_FW_PATH_PARAM :=
+WIFI_DRIVER_FW_PATH_STA :=
+WIFI_DRIVER_FW_PATH_AP :=
+WIFI_DRIVER_MODULE_PATH :=
+WIFI_DRIVER_MODULE_NAME :=

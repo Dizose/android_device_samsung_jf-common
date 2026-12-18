@@ -61,5 +61,11 @@ The AOSP fixes are in `patches/mainline/`.
   `brcmfmac4335-sdio.samsung,jflte.txt` (nvram_net.txt) and
   `BCM4335{A0,B0,C0}.hcd` (bcm4335.hcd).
 
+- Wi-Fi on brcmfmac with the standard nl80211 path: `BOARD_WLAN_DEVICE :=
+  brcmfmac` selects the fallback legacy Wi-Fi HAL, no bcmdhd private
+  driver commands, no dhd firmware_path switching, nothing to insmod.
+  Known gap: brcmfmac takes the MAC address from nvram, not from
+  /efs/wifi/.mac.info.
+
 Check on the phone: `lsmod`, `dmesg | grep -iE 'brcmfmac|Bluetooth|hci'`,
 `ls /sys/class/net /sys/class/bluetooth`.
