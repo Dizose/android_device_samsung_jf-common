@@ -1,0 +1,43 @@
+// Galaxy S4 (jflte), mainline kernel: AIDL audio HAL service. The Android
+// interface side only; the sound card is driven by mainline/hw/audio.
+
+cc_binary {
+    name: "android.hardware.audio.service-aidl.jf",
+    relative_install_path: "hw",
+    defaults: [
+        "aidlaudioservice_defaults",
+        "latest_android_hardware_audio_core_sounddose_ndk_shared",
+        "latest_android_hardware_audio_core_ndk_shared",
+        "latest_android_hardware_audio_effect_ndk_shared",
+        "latest_android_hardware_bluetooth_audio_ndk_shared",
+        "latest_android_media_audio_common_types_ndk_shared",
+    ],
+    srcs: [
+        "EffectFactoryJf.cpp",
+        "ModuleJf.cpp",
+        "StreamJf.cpp",
+        "main.cpp",
+    ],
+    static_libs: [
+        "libaudioserviceexampleimpl",
+        "libjfaudiohw",
+    ],
+    shared_libs: [
+        "android.hardware.bluetooth.audio-impl",
+        "libaudio_aidl_conversion_common_ndk",
+        "libaudioroutev2",
+        "libbluetooth_audio_session_aidl",
+        "liblog",
+        "libmedia_helper",
+        "libstagefright_foundation",
+    ],
+    init_rc: ["android.hardware.audio.service-aidl.jf.rc"],
+    vintf_fragments: ["android.hardware.audio.service-aidl.jf.xml"],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wthread-safety",
+        "-DBACKEND_NDK",
+    ],
+}

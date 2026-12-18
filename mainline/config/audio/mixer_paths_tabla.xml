@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Mixer paths for the apq8064-tabla card of the jflte mainline kernel
+  (sound/soc/qcom/apq8064-tabla.c, sound/soc/codecs/wcd9310.c), read by
+  mainline/hw/audio through audio_route. Control names are those of the
+  mainline drivers, not of the 3.4 kernel (mixer_paths_jflte.xml).
+
+  The top level holds the state at start; a path is applied on top of it
+  and reset to it again when the route changes.
+-->
+<mixer>
+    <!-- Board outputs: DAPM pin switches of the machine driver. -->
+    <ctl name="Speaker Switch" value="0" />
+    <ctl name="Earpiece Switch" value="0" />
+    <ctl name="Headphone Switch" value="0" />
+
+    <!--
+      The codec muxes stay as wcd9310.c sets them at probe: slot 0 (left)
+      feeds RX1/RX4/RX5, slot 1 (right) feeds RX2/RX3, RX6 is RX5 inverted
+      for the differential speaker lineout pair, AMIC3 -> ADC3 -> DEC4 ->
+      SLIM TX7. The DAPM routes of the driver must agree with them, so they
+      are not set from here. Gains also stay as set at probe (digital RX
+      volumes 0 dB, microphone gain of the downstream Android setup); tune
+      them per path here.
+    -->
+
+    <!-- Rear speaker: LINEOUT2/LINEOUT4 into the external amplifier. -->
+    <path name="speaker">
+        <ctl name="Speaker Switch" value="1" />
+    </path>
+
+    <!-- Earpiece: EAR PA from the RX1 chain. -->
+    <path name="earpiece">
+        <ctl name="Earpiece Switch" value="1" />
+    </path>
+
+    <!-- 3.5 mm jack: HPHL/HPHR, left and right slot. -->
+    <path name="headphones">
+        <ctl name="Headphone Switch" value="1" />
+    </path>
+
+    <!-- Ringtones and alarms with headphones plugged in. -->
+    <path name="speaker-and-headphones">
+        <path name="speaker" />
+        <path name="headphones" />
+    </path>
+
+    <!-- Main microphone on AMIC3: the route is fixed in the driver. -->
+    <path name="main-mic">
+    </path>
+</mixer>

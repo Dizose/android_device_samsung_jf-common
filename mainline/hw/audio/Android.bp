@@ -1,0 +1,40 @@
+// Galaxy S4 (jflte), mainline kernel: hardware layer for the apq8064-tabla
+// sound card. No binder or HAL interfaces here; mainline/hal/audio uses it.
+
+cc_library_static {
+    name: "libjfaudiohw",
+    vendor: true,
+    srcs: ["Tabla.cpp"],
+    export_include_dirs: ["include"],
+    shared_libs: [
+        "libaudioroutev2",
+        "libbase",
+        "libtinyalsav2",
+    ],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+}
+
+// Bring-up check of the card without audioserver (userdebug builds):
+// jfaudio_tool play <speaker|earpiece|headphones|both> [s] [hz],
+// jfaudio_tool record <s> <file.wav>.
+cc_binary {
+    name: "jfaudio_tool",
+    vendor: true,
+    srcs: ["tools/jfaudio_tool.cpp"],
+    static_libs: ["libjfaudiohw"],
+    shared_libs: [
+        "libaudioroutev2",
+        "libbase",
+        "liblog",
+        "libtinyalsav2",
+    ],
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+}
