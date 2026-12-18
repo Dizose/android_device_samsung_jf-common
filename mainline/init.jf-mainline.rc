@@ -1,5 +1,19 @@
 # Mainline kernel only (installed by mainline/mainline.mk).
 #
+# Also carries what the Magisk overlay of the v9-v11 test zips did at boot;
+# with it the 3.4 ROM reached the Android framework on Linux 7.2.
+
+# Blobs and scripts from the 3.4 ROM use the old eMMC path; mainline calls
+# the controller soc/12400000.mmc. /dev/block/platform exists from the first
+# stage; repeat in init in case it did not yet.
+on early-init
+    symlink /dev/block/platform/soc/12400000.mmc /dev/block/platform/msm_sdcc.1
+    # No ashmem in mainline: shared memory goes through memfd (libcutils).
+    setprop sys.use_memfd true
+
+on init
+    symlink /dev/block/platform/soc/12400000.mmc /dev/block/platform/msm_sdcc.1
+
 # init.qcom.rc still starts the Qualcomm daemons of the 3.4 kernel. Their
 # device nodes (/dev/kgsl-*, /dev/smd*, /dev/msm_*, mpdecision sysfs) do not
 # exist on mainline, so they would crash and restart forever: stop them.
@@ -29,3 +43,46 @@ on property:init.svc.vendor.kickstart=running
 
 on property:init.svc.vendor.insmod_sh=running
     stop vendor.insmod_sh
+
+# adb over the configfs USB gadget: mainline has no /sys/class/android_usb,
+# so the triggers in init.qcom.usb.rc only fail. Same setup as the v11 zip.
+on early-boot
+    mkdir /config/usb_gadget/g1 0770 shell shell
+    write /config/usb_gadget/g1/idVendor 0x18D1
+    write /config/usb_gadget/g1/idProduct 0x4EE7
+    write /config/usb_gadget/g1/bcdDevice 0x0223
+    write /config/usb_gadget/g1/bcdUSB 0x0200
+    mkdir /config/usb_gadget/g1/strings/0x409 0770
+    write /config/usb_gadget/g1/strings/0x409/serialnumber ${ro.serialno}
+    write /config/usb_gadget/g1/strings/0x409/manufacturer "Samsung"
+    write /config/usb_gadget/g1/strings/0x409/product "GT-I9505 mainline"
+    mkdir /config/usb_gadget/g1/functions/ffs.adb
+    mkdir /config/usb_gadget/g1/configs/b.1 0770 shell shell
+    mkdir /config/usb_gadget/g1/configs/b.1/strings/0x409 0770 shell shell
+    write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "adb"
+    write /config/usb_gadget/g1/configs/b.1/MaxPower 500
+    symlink /config/usb_gadget/g1/functions/ffs.adb /config/usb_gadget/g1/configs/b.1/f1
+    mkdir /dev/usb-ffs 0775 shell shell
+    mkdir /dev/usb-ffs/adb 0770 shell shell
+    mount functionfs adb /dev/usb-ffs/adb uid=2000,gid=2000
+    start adbd
+
+# adbd has written its descriptors: bind the gadget to the OTG ChipIdea UDC
+# (ci_hdrc.0 in the v11 logs; the HSIC controller is off). If the name ever
+# differs, take the first UDC there is.
+on property:sys.usb.ffs.ready=1
+    write /config/usb_gadget/g1/UDC ci_hdrc.0
+    exec -- /system/bin/sh -c "grep -q . /config/usb_gadget/g1/UDC || ls /sys/class/udc | head -n1 > /config/usb_gadget/g1/UDC"
+    setprop sys.usb.state adb
+
+# Boot logs for when adb does not come up (jf-bootlog.sh): pull them in TWRP
+# from /data/local/tmp/jf/.
+on post-fs-data
+    mkdir /data/local/tmp/jf 0777 root root
+    start vendor.jf_bootlog
+
+service vendor.jf_bootlog /system/bin/sh /vendor/bin/jf-bootlog.sh
+    user root
+    group root
+    oneshot
+    disabled

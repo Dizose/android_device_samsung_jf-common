@@ -1,0 +1,43 @@
+diff --git a/service/jni/com_android_server_connectivity_ClatCoordinator.cpp b/service/jni/com_android_server_connectivity_ClatCoordinator.cpp
+index 70991ebad3..c110147dd9 100644
+--- a/service/jni/com_android_server_connectivity_ClatCoordinator.cpp
++++ b/service/jni/com_android_server_connectivity_ClatCoordinator.cpp
+@@ -27,9 +27,12 @@
+ #include <net/if.h>
+ #include <spawn.h>
+ #include <sys/stat.h>
++#include <sys/system_properties.h>
+ #include <sys/types.h>
++#include <sys/utsname.h>
+ #include <sys/wait.h>
+ #include <sys/xattr.h>
++#include <string.h>
+ #include <string>
+ #include <unistd.h>
+ 
+@@ -132,7 +135,24 @@ static void verifyClatPerms() {
+ 
+ #undef V2
+ 
+-    if (fatal) abort();
++    if (fatal) {
++        struct utsname kernel = {};
++        // The Galaxy S4 jflte kernel is Linux 3.4 and predates the CLAT eBPF
++        // maps verified above. Keep the diagnostics, but do not abort
++        // system_server when those kernel-era checks cannot pass.
++        // The mainline (7.x) kernel of the S4 ROM sets ro.s4.legacy_kernel too:
++        // its network eBPF is not set up yet either.
++        char legacyProp[PROP_VALUE_MAX] = {};
++        __system_property_get("ro.s4.legacy_kernel", legacyProp);
++        const bool legacyJfKernel = uname(&kernel) == 0 &&
++                (strncmp(kernel.release, "3.4.", 4) == 0 || strcmp(legacyProp, "true") == 0);
++        if (legacyJfKernel) {
++            ALOGE("CLAT permission/BPF verification failed on legacy kernel %s; continuing",
++                    kernel.release);
++        } else {
++            abort();
++        }
++    }
+ }
+ 
+ #undef V

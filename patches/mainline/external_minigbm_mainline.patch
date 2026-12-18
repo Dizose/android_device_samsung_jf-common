@@ -1,0 +1,28 @@
+diff --git a/Android.bp b/Android.bp
+index c1a69eb..48d03b6 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -69,7 +69,7 @@ filegroup {
+     srcs: ["cros_gralloc/gralloc0/gralloc0.cc"],
+ }
+ 
+-generic_cflags = ["-DHAS_DMABUF_SYSTEM_HEAP"]
++generic_cflags = ["-DHAS_DMABUF_SYSTEM_HEAP", "-DDRV_MSM", "-DQCOM_DISABLE_COMPRESSED_NV12", "-DQCOM_DISABLE_UBWC"]
+ intel_cflags = [
+     "-DDRV_I915",
+     "-DDRV_XE",
+diff --git a/msm.c b/msm.c
+index ee585c7..d1ae36c 100644
+--- a/msm.c
++++ b/msm.c
+@@ -205,6 +205,10 @@ static void msm_add_ubwc_combinations(struct driver *drv, const uint32_t *format
+  */
+ static bool should_avoid_ubwc(void)
+ {
++#ifdef QCOM_DISABLE_UBWC
++	/* MDP4 and Adreno 3xx (APQ8064) cannot scan out or sample UBWC. */
++	return true;
++#endif
+ #ifndef __ANDROID__
+ 	/* waffle is buggy and, requests a renderable buffer (which on qcom platforms, we
+ 	 * want to use UBWC), and then passes it to the kernel discarding the modifier.

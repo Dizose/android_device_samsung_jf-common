@@ -1,0 +1,17 @@
+diff --git a/lineage/lib/main/java/org/lineageos/platform/internal/display/DisplayHardwareController.java b/lineage/lib/main/java/org/lineageos/platform/internal/display/DisplayHardwareController.java
+index 016acd3..eda80e4 100644
+--- a/lineage/lib/main/java/org/lineageos/platform/internal/display/DisplayHardwareController.java
++++ b/lineage/lib/main/java/org/lineageos/platform/internal/display/DisplayHardwareController.java
+@@ -301,6 +301,12 @@ public class DisplayHardwareController extends LiveDisplayFeature {
+ 
+         // always start with the current values in the hardware
+         int[] currentInts = mHardware.getDisplayColorCalibration();
++        if (currentInts == null || currentInts.length < 3 || mMaxColor <= 0) {
++            // The color calibration backend can be missing (e.g. the Galaxy S4
++            // on a mainline kernel has no MDP sysfs knobs): skip, don't crash.
++            Slog.w(TAG, "display color calibration unavailable, skipping");
++            return;
++        }
+         float[] currentColors = new float[] {
+                 (float)currentInts[0] / (float)mMaxColor,
+                 (float)currentInts[1] / (float)mMaxColor,
