@@ -1,0 +1,12 @@
+// Debug-only tool, not part of PRODUCT_PACKAGES.
+cc_binary {
+    name: "s4_egltest",
+    srcs: ["egltest.cpp"],
+    shared_libs: [
+        "libEGL",
+        "libGLESv2",
+        "libui",
+        "libutils",
+    ],
+    cflags: ["-Wno-unused-parameter"],
+}
